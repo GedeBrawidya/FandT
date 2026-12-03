@@ -228,10 +228,11 @@ export function AuthProvider({ children }: PropsWithChildren) {
             return
           }
           if (setErr) {
+            const detail = setErr.message ? ` (${setErr.message})` : ''
             setAuthError(
               getFriendlyErrorMessage(
                 setErr,
-                'Gagal memverifikasi sesi masuk Google. Silakan coba masuk lagi.',
+                `Gagal memverifikasi sesi masuk Google${detail}. Silakan coba masuk lagi.`,
               ),
             )
             cleanOAuthUrl(false)

@@ -41,6 +41,18 @@ export function getFriendlyErrorMessage(
   if (lower.includes('access_denied')) {
     return 'Login Google dibatalkan. Silakan coba masuk kembali.'
   }
+  if (lower.includes('invalid api key') || lower.includes('no api key found')) {
+    return 'Kunci API Supabase (VITE_SUPABASE_ANON_KEY) tidak valid. Periksa pengaturan environment di Vercel.'
+  }
+  if (lower.includes('user from sub claim') || lower.includes('session from session_id claim')) {
+    return 'Sesi akun tidak ditemukan di server. Silakan coba masuk ulang.'
+  }
+  if (lower.includes('bad_jwt') || lower.includes('invalid jwt') || lower.includes('token is expired')) {
+    return 'Token login tidak valid atau jam perangkat tidak sinkron. Pastikan jam/tanggal perangkat otomatis lalu coba lagi.'
+  }
+  if (lower.includes('flow_state_not_found') || lower.includes('invalid flow state')) {
+    return 'Sesi verifikasi Google kedaluwarsa. Silakan coba masuk lagi.'
+  }
   if (lower.includes('jwt expired') || lower.includes('invalid refresh token') || lower.includes('session not found')) {
     return 'Sesi login kamu sudah berakhir. Silakan keluar dan masuk kembali.'
   }
