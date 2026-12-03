@@ -1,5 +1,10 @@
 import { describe, it, expect } from 'vitest'
-import { calculateAllowance, getWalletBalance } from './allowance'
+import {
+  calculateAllowance,
+  calculateWalletAllowance,
+  getWalletBalance,
+  sumUnpaidActiveBills,
+} from './allowance'
 
 describe('calculateAllowance', () => {
   it('PRD baseline: pemasukan 3jt, tabungan 500rb, tagihan 1jt, 30 hari, 0 pengeluaran → jatah 50.000', () => {
@@ -129,5 +134,88 @@ describe('getWalletBalance', () => {
     ]
     // 500.000 + 1.000.000 - 200.000 - 100.000 = 1.200.000
     expect(getWalletBalance({ id: walletId, initial_balance: 500_000 }, txs)).toBe(1_200_000)
+  })
+})
+
+describe('calculateWalletAllowance & sumUnpaidActiveBills', () => {
+  it('recomputes sisa_budget and jatah_harian when wallet balance changes', () => {
+    const beforeEdit = calculateWalletAllowance({
+      totalSaldo: 3_447_000,
+      targetTabungan: 1_500_000,
+      tagihanBelumBayar: 550_000,
+      sisaHari: 29,
+      terpakaiHariIni: 90_000,
+      dailyCap: 0,
+    })
+    expect(beforeEdit.sisa_budget).toBe(1_397_000)
+    // (1.397.000 + 90.000) / 29 = 51.275
+    expect(beforeEdit.jatah_harian).toBe(51_275)
+    expect(beforeEdit.sisa_hari_ini).toBe(51_275 - 90_000)
+    expect(beforeEdit.is_over_budget).toBe(true)
+
+    // User adds +Rp 600.000 directly to wallet initial balance
+    const afterEdit = calculateWalletAllowance({
+      totalSaldo: 4_047_000,
+      targetTabungan: 1_500_000,
+      tagihanBelumBayar: 550_000,
+      sisaHari: 29,
+      terpakaiHariIni: 90_000,
+      dailyCap: 0,
+    })
+    expect(afterEdit.sisa_budget).toBe(1_997_000)
+    // (1.997.000 + 90.000) / 29 = 71.965
+    expect(afterEdit.jatah_harian).toBe(71_965)
+    expect(afterEdit.sisa_hari_ini).toBe(71_965 - 90_000)
+  })
+
+  it('keeps jatah_harian stable within the same day after spending today', () => {
+    const startOfDay = calculateWalletAllowance({
+      totalSaldo: 3_000_000,
+      targetTabungan: 1_500_000,
+      tagihanBelumBayar: 0,
+      sisaHari: 30,
+      terpakaiHariIni: 0,
+      dailyCap: 0,
+    })
+    expect(startOfDay.jatah_harian).toBe(50_000)
+    expect(startOfDay.sisa_hari_ini).toBe(50_000)
+
+    const afterLunch = calculateWalletAllowance({
+      totalSaldo: 2_980_000,
+      targetTabungan: 1_500_000,
+      tagihanBelumBayar: 0,
+      sisaHari: 30,
+      terpakaiHariIni: 20_000,
+      dailyCap: 0,
+    })
+    expect(afterLunch.jatah_harian).toBe(50_000)
+    expect(afterLunch.sisa_hari_ini).toBe(30_000)
+    expect(afterLunch.sisa_budget).toBe(1_480_000)
+  })
+
+  it('excludes paid bills and inactive bills from unpaid bill total', () => {
+    const bills = [
+      { id: 'b1', amount: 350_000, is_active: true },
+      { id: 'b2', amount: 200_000, is_active: true },
+      { id: 'b3', amount: 100_000, is_active: false },
+    ]
+    const unpaid = sumUnpaidActiveBills(bills, new Set(['b1']))
+    expect(unpaid).toBe(200_000)
+  })
+
+  it('uses manual dailyCap when > 0 and marks savings at risk when sisa_budget <= 0', () => {
+    const res = calculateWalletAllowance({
+      totalSaldo: 1_000_000,
+      targetTabungan: 1_500_000,
+      tagihanBelumBayar: 0,
+      sisaHari: 10,
+      terpakaiHariIni: 20_000,
+      dailyCap: 75_000,
+    })
+    expect(res.sisa_budget).toBe(-500_000)
+    expect(res.jatah_harian).toBe(75_000)
+    expect(res.sisa_hari_ini).toBe(55_000)
+    expect(res.is_savings_at_risk).toBe(true)
+    expect(res.is_over_budget).toBe(false)
   })
 })

@@ -44,6 +44,72 @@ export function calculateAllowance(input: AllowanceInput): AllowanceResult {
   }
 }
 
+export interface WalletAllowanceInput {
+  totalSaldo: number
+  targetTabungan: number
+  tagihanBelumBayar: number
+  sisaHari: number
+  terpakaiHariIni: number
+  dailyCap?: number
+}
+
+export interface WalletAllowanceResult {
+  budget_variabel: number
+  sisa_budget: number
+  sisa_hari: number
+  jatah_harian: number
+  terpakai_hari_ini: number
+  sisa_hari_ini: number
+  savings_target: number
+  total_saldo: number
+  is_over_budget: boolean
+  is_savings_at_risk: boolean
+  is_safe: boolean
+}
+
+export function sumUnpaidActiveBills(
+  bills: Array<{ id: string; amount: number; is_active: boolean }>,
+  paidBillIds: Set<string>,
+): number {
+  return bills
+    .filter((b) => b.is_active && !paidBillIds.has(b.id))
+    .reduce((sum, b) => sum + (Number(b.amount) || 0), 0)
+}
+
+/**
+ * Computes daily allowance and remaining budget directly from active wallet balances,
+ * ensuring any wallet balance adjustment or transaction stays synchronized.
+ */
+export function calculateWalletAllowance(input: WalletAllowanceInput): WalletAllowanceResult {
+  const safeSisaHari = Math.max(1, Math.floor(input.sisaHari))
+  const terpakaiHariIni = Math.max(0, Number(input.terpakaiHariIni) || 0)
+  const targetTabungan = Math.max(0, Number(input.targetTabungan) || 0)
+  const tagihanBelumBayar = Math.max(0, Number(input.tagihanBelumBayar) || 0)
+  const totalSaldo = Number(input.totalSaldo) || 0
+  const manualCap = Math.max(0, Number(input.dailyCap) || 0)
+
+  const sisaBudget = totalSaldo - targetTabungan - tagihanBelumBayar
+  // Add back today's variable spending before dividing so jatah_harian doesn't shrink mid-day
+  const budgetAwalHari = sisaBudget + terpakaiHariIni
+  const autoJatahHarian = Math.max(0, Math.floor(budgetAwalHari / safeSisaHari))
+  const jatahHarian = manualCap > 0 ? manualCap : autoJatahHarian
+  const sisaHariIni = jatahHarian - terpakaiHariIni
+
+  return {
+    budget_variabel: sisaBudget,
+    sisa_budget: sisaBudget,
+    sisa_hari: safeSisaHari,
+    jatah_harian: jatahHarian,
+    terpakai_hari_ini: terpakaiHariIni,
+    sisa_hari_ini: sisaHariIni,
+    savings_target: targetTabungan,
+    total_saldo: totalSaldo,
+    is_over_budget: sisaHariIni < 0,
+    is_savings_at_risk: sisaBudget <= 0,
+    is_safe: sisaHariIni >= 0,
+  }
+}
+
 export interface WalletTx {
   type: string
   amount: number

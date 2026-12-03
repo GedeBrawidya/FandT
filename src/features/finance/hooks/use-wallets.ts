@@ -25,6 +25,8 @@ export function useCreateWallet() {
     onSuccess: () => {
       qc.invalidateQueries({ queryKey: ['wallets'] })
       qc.invalidateQueries({ queryKey: ['wallet-balances'] })
+      qc.invalidateQueries({ queryKey: ['daily-allowance'] })
+      qc.invalidateQueries({ queryKey: ['transactions'] })
       toast({
         title: 'Dompet ditambahkan',
         description: 'Akun dompet baru berhasil dibuat.',
@@ -49,6 +51,8 @@ export function useUpdateWallet() {
     onSuccess: () => {
       qc.invalidateQueries({ queryKey: ['wallets'] })
       qc.invalidateQueries({ queryKey: ['wallet-balances'] })
+      qc.invalidateQueries({ queryKey: ['daily-allowance'] })
+      qc.invalidateQueries({ queryKey: ['transactions'] })
       toast({
         title: 'Dompet diperbarui',
         description: 'Perubahan detail dompet berhasil disimpan.',

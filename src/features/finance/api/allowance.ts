@@ -1,9 +1,20 @@
+import { differenceInCalendarDays } from 'date-fns'
 import { getApiContext } from '@/lib/supabase'
 import { getFriendlyErrorMessage } from '@/lib/errors'
 import { getJakartaDateStr } from '@/lib/format'
-import type { DailyAllowance } from '@/types/database'
+import type { BudgetPeriod, DailyAllowance } from '@/types/database'
 import { getMockDailyAllowance } from '@/lib/mock-storage'
-import { getCurrentPeriod } from '@/features/finance/api/budget-periods'
+import { getWalletBalances } from '@/features/finance/api/wallets'
+import { getBills, getBillPaymentsForPeriod } from '@/features/finance/api/bills'
+import {
+  calculateWalletAllowance,
+  sumUnpaidActiveBills,
+} from '@/features/finance/utils/allowance'
+
+function parseDateOnly(value: string): Date {
+  const [y, m, d] = value.split('-').map(Number)
+  return new Date(y, m - 1, d)
+}
 
 export async function getDailyAllowance(date: Date): Promise<DailyAllowance | null> {
   const ctx = await getApiContext()
@@ -16,39 +27,63 @@ export async function getDailyAllowance(date: Date): Promise<DailyAllowance | nu
   }
 
   const dateStr = getJakartaDateStr(date)
-  const [{ data, error }, activePeriod] = await Promise.all([
-    ctx.client.rpc('get_daily_allowance', {
-      p_user_id: ctx.user.id,
-      p_date: dateStr,
-    }),
-    getCurrentPeriod().catch(() => null),
-  ])
 
-  if (error) {
-    throw new Error(getFriendlyErrorMessage(error, 'Gagal menghitung jatah harian.'))
+  const { data: periodRow, error: periodError } = await ctx.client
+    .from('budget_periods')
+    .select('*')
+    .eq('user_id', ctx.user.id)
+    .lte('start_date', dateStr)
+    .gte('end_date', dateStr)
+    .order('start_date', { ascending: false })
+    .limit(1)
+    .maybeSingle()
+
+  if (periodError) {
+    throw new Error(getFriendlyErrorMessage(periodError, 'Gagal memuat periode budget aktif.'))
   }
 
-  const row = Array.isArray(data) ? data[0] : data
-  if (!row || (!activePeriod && (row.sisa_hari ?? 0) <= 0)) {
+  const activePeriod = periodRow as BudgetPeriod | null
+  if (!activePeriod) {
     return null
   }
 
-  const rawCap = activePeriod?.daily_cap ?? 0
-  const effectiveCap = rawCap > 0 ? rawCap : Number(row.jatah_harian ?? 0)
-  const terpakai = Number(row.terpakai_hari_ini ?? 0)
-  const sisaHariIni = rawCap > 0 ? effectiveCap - terpakai : Number(row.sisa_hari_ini ?? 0)
-  const sisaBudget = Number(row.sisa_budget ?? 0)
+  const [walletBalances, bills, billPayments, todayTxRes] = await Promise.all([
+    getWalletBalances(),
+    getBills(),
+    getBillPaymentsForPeriod(activePeriod.start_date),
+    ctx.client
+      .from('transactions')
+      .select('amount')
+      .eq('user_id', ctx.user.id)
+      .eq('type', 'expense')
+      .is('bill_id', null)
+      .is('deleted_at', null)
+      .eq('occurred_on', dateStr),
+  ])
 
-  return {
-    budget_variabel: Number(row.budget_variabel ?? 0),
-    sisa_budget: sisaBudget,
-    sisa_hari: Number(row.sisa_hari ?? 0),
-    jatah_harian: effectiveCap,
-    terpakai_hari_ini: terpakai,
-    sisa_hari_ini: sisaHariIni,
-    savings_target: activePeriod?.savings_target ?? 0,
-    is_over_budget: sisaHariIni < 0,
-    is_savings_at_risk: sisaBudget <= 0,
-    is_safe: sisaHariIni >= 0,
+  if (todayTxRes.error) {
+    throw new Error(getFriendlyErrorMessage(todayTxRes.error, 'Gagal memuat pengeluaran hari ini.'))
   }
+
+  const totalSaldo = walletBalances.reduce((sum, w) => sum + (Number(w.balance) || 0), 0)
+  const paidBillIds = new Set(billPayments.map((p) => p.bill_id))
+  const unpaidBillsTotal = sumUnpaidActiveBills(bills, paidBillIds)
+  const terpakaiHariIni = (todayTxRes.data ?? []).reduce(
+    (sum, tx) => sum + (Number(tx.amount) || 0),
+    0,
+  )
+
+  const sisaHari = Math.max(
+    1,
+    differenceInCalendarDays(parseDateOnly(activePeriod.end_date), parseDateOnly(dateStr)) + 1,
+  )
+
+  return calculateWalletAllowance({
+    totalSaldo,
+    targetTabungan: activePeriod.savings_target ?? 0,
+    tagihanBelumBayar: unpaidBillsTotal,
+    sisaHari,
+    terpakaiHariIni,
+    dailyCap: activePeriod.daily_cap ?? 0,
+  })
 }

@@ -142,7 +142,7 @@ export function ProductivityPage() {
   }
 
   const handleOpenEditTargets = () => {
-    setDailyCapInput(String(allowance?.jatah_harian ?? 0))
+    setDailyCapInput(String(period?.daily_cap ?? 0))
     setSavingsTargetInput(String(period?.savings_target ?? 0))
     setIsEditingTarget(true)
   }
@@ -342,6 +342,9 @@ export function ProductivityPage() {
                     onValueChange={(val) => setDailyCapInput(String(val))}
                     className="text-base sm:text-xs font-bold h-10 rounded-xl bg-stone-100 dark:bg-stone-800 border-stone-200/80 dark:border-white/[0.08]"
                   />
+                  <p className="mt-1 text-[10.5px] text-stone-500 dark:text-stone-400">
+                    Isi 0 agar jatah harian otomatis menyesuaikan total saldo dompet.
+                  </p>
                 </div>
                 <div>
                   <label htmlFor="savings-target-input" className="text-[11px] font-bold text-stone-600 dark:text-stone-300 block mb-1">

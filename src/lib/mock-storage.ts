@@ -19,7 +19,11 @@ import type {
 } from '@/types/database'
 import { format, startOfMonth, endOfMonth, differenceInCalendarDays } from 'date-fns'
 import { sortByDeadline } from '@/features/tasks/utils/task-groups'
-import { getWalletBalance } from '@/features/finance/utils/allowance'
+import {
+  calculateWalletAllowance,
+  getWalletBalance,
+  sumUnpaidActiveBills,
+} from '@/features/finance/utils/allowance'
 import { getJakartaDateStr } from '@/lib/format'
 
 export interface NoteDoc {
@@ -68,7 +72,7 @@ function getInitialState(): AppDataState {
       start_date: startMonthStr,
       end_date: endMonthStr,
       savings_target: 500000,
-      daily_cap: 50000,
+      daily_cap: 0,
       note: `Periode aktif ${format(today, 'MMMM yyyy')}`,
       created_at: now,
       updated_at: now,
@@ -289,38 +293,31 @@ export function getMockDailyAllowance(date: Date = new Date()): DailyAllowance {
 
   const activeBalances = getMockWalletBalances()
   const totalSaldo = activeBalances.reduce((sum, w) => sum + w.balance, 0)
-  const savingsTarget = state.period.savings_target
-  const unpaidBills = state.bills.filter((b) => b.is_active).reduce((sum, b) => sum + b.amount, 0)
+  const paidBillIds = new Set(
+    (state.billPayments ?? [])
+      .filter((p) => p.period_start === state.period.start_date)
+      .map((p) => p.bill_id),
+  )
+  const unpaidBills = sumUnpaidActiveBills(state.bills, paidBillIds)
 
   const endDate = parseLocalDateOnly(state.period.end_date)
-  const todayStart = new Date(date.getFullYear(), date.getMonth(), date.getDate())
+  const todayStart = parseLocalDateOnly(todayStr)
   const endPeriod = new Date(endDate.getFullYear(), endDate.getMonth(), endDate.getDate())
   const diffDays = differenceInCalendarDays(endPeriod, todayStart)
   const sisaHari = Math.max(1, diffDays + 1)
-
-  const budgetVariabel = Math.max(0, totalSaldo - savingsTarget - unpaidBills)
-  const jatahHarian = Math.max(0, Math.floor(budgetVariabel / sisaHari))
 
   const terpakaiHariIni = state.transactions
     .filter((t) => t.type === 'expense' && t.occurred_on === todayStr && !t.deleted_at && !t.bill_id)
     .reduce((sum, t) => sum + t.amount, 0)
 
-  const dailyCap = state.period.daily_cap > 0 ? state.period.daily_cap : jatahHarian
-  const sisaHariIni = dailyCap - terpakaiHariIni
-
-  return {
-    budget_variabel: budgetVariabel,
-    jatah_harian: dailyCap,
-    terpakai_hari_ini: terpakaiHariIni,
-    sisa_hari_ini: sisaHariIni,
-    total_saldo: totalSaldo,
-    sisa_budget: budgetVariabel,
-    sisa_hari: sisaHari,
-    savings_target: savingsTarget,
-    is_safe: sisaHariIni >= 0,
-    is_over_budget: sisaHariIni < 0,
-    is_savings_at_risk: budgetVariabel <= 0,
-  }
+  return calculateWalletAllowance({
+    totalSaldo,
+    targetTabungan: state.period.savings_target,
+    tagihanBelumBayar: unpaidBills,
+    sisaHari,
+    terpakaiHariIni,
+    dailyCap: state.period.daily_cap,
+  })
 }
 
 export function getMockPeriod(): BudgetPeriod & { daily_cap: number } {
