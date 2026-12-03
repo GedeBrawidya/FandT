@@ -3,8 +3,19 @@ import { persistentAuthStorage } from '@/lib/persistent-storage'
 
 export const DEMO_STORAGE_KEY = 'ruang_demo_session'
 
-const url = import.meta.env.VITE_SUPABASE_URL
-const anonKey = import.meta.env.VITE_SUPABASE_ANON_KEY
+function normalizeSupabaseUrl(raw?: string): string | undefined {
+  const trimmed = raw?.trim()
+  if (!trimmed) return undefined
+  try {
+    // Strip accidental paths like /rest/v1/ if copied from Data API URL
+    return new URL(trimmed).origin
+  } catch {
+    return trimmed
+  }
+}
+
+const url = normalizeSupabaseUrl(import.meta.env.VITE_SUPABASE_URL)
+const anonKey = import.meta.env.VITE_SUPABASE_ANON_KEY?.trim()
 
 export const hasSupabaseConfig = Boolean(url && anonKey)
 
