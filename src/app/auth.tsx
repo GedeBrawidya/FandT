@@ -1,9 +1,61 @@
 import { createContext, useContext, useEffect, useRef, useState, type PropsWithChildren } from 'react'
 import type { Session, User } from '@supabase/supabase-js'
-import { DEMO_STORAGE_KEY, supabase } from '@/lib/supabase'
+import { DEMO_STORAGE_KEY, SUPABASE_AUTH_STORAGE_KEY, supabase } from '@/lib/supabase'
+import { persistentAuthStorage } from '@/lib/persistent-storage'
 import { queryClient } from '@/lib/query-client'
 
 const AUTH_SESSION_KEY = 'fandt_auth_session'
+
+function isReusableSession(candidate: unknown): candidate is Session {
+  if (!candidate || typeof candidate !== 'object') return false
+  const s = candidate as Partial<Session>
+  if (!s.user?.id || !s.access_token) return false
+  // Keep session alive whenever a refresh_token exists so reopening after >1h never forces re-login
+  const notExpired = !s.expires_at || s.expires_at * 1000 > Date.now()
+  return Boolean(notExpired || s.refresh_token)
+}
+
+function readStoredAuthSession(): Session | null {
+  try {
+    const rawCache = localStorage.getItem(AUTH_SESSION_KEY)
+    if (rawCache) {
+      const parsed = JSON.parse(rawCache) as unknown
+      if (isReusableSession(parsed)) {
+        return parsed
+      }
+      localStorage.removeItem(AUTH_SESSION_KEY)
+    }
+  } catch {
+    localStorage.removeItem(AUTH_SESSION_KEY)
+  }
+
+  // Fallback directly to Supabase persistent Cookie + localStorage token store
+  if (SUPABASE_AUTH_STORAGE_KEY) {
+    try {
+      const rawSupabase = persistentAuthStorage.getItem(SUPABASE_AUTH_STORAGE_KEY)
+      if (rawSupabase) {
+        const parsed = JSON.parse(rawSupabase) as unknown
+        if (isReusableSession(parsed)) {
+          localStorage.setItem(AUTH_SESSION_KEY, JSON.stringify(parsed))
+          return parsed
+        }
+      }
+    } catch {
+      // Ignore malformed stored session
+    }
+  }
+
+  return null
+}
+
+function isRetryableAuthError(error: unknown): boolean {
+  if (typeof navigator !== 'undefined' && navigator.onLine === false) return true
+  if (!error || typeof error !== 'object') return false
+  const err = error as { name?: string; status?: number; message?: string }
+  if (err.name === 'AuthRetryableFetchError' || err.status === 0) return true
+  const msg = (err.message ?? '').toLowerCase()
+  return msg.includes('failed to fetch') || msg.includes('network') || msg.includes('timeout')
+}
 
 function createMockSession(name = 'Tamu'): Session {
   const user: User = {
@@ -61,25 +113,17 @@ export function AuthProvider({ children }: PropsWithChildren) {
       return null
     }
 
-    const savedAuth = localStorage.getItem(AUTH_SESSION_KEY)
-    if (savedAuth) {
-      try {
-        const parsed = JSON.parse(savedAuth) as Session
-        if (!parsed.expires_at || parsed.expires_at * 1000 > Date.now()) {
-          return parsed
-        }
-        localStorage.removeItem(AUTH_SESSION_KEY)
-      } catch {
-        localStorage.removeItem(AUTH_SESSION_KEY)
-      }
+    const restored = readStoredAuthSession()
+    if (restored) {
+      return restored
     }
 
-    const savedDemo = localStorage.getItem(DEMO_STORAGE_KEY)
+    const savedDemo = persistentAuthStorage.getItem(DEMO_STORAGE_KEY)
     if (savedDemo) {
       try {
         return JSON.parse(savedDemo) as Session
       } catch {
-        localStorage.removeItem(DEMO_STORAGE_KEY)
+        persistentAuthStorage.removeItem(DEMO_STORAGE_KEY)
       }
     }
 
@@ -120,6 +164,32 @@ export function AuthProvider({ children }: PropsWithChildren) {
 
     let cancelled = false
 
+    const saveActiveSession = (nextSession: Session) => {
+      persistentAuthStorage.removeItem(DEMO_STORAGE_KEY)
+      try {
+        localStorage.setItem(AUTH_SESSION_KEY, JSON.stringify(nextSession))
+      } catch {
+        // ignore storage quota errors
+      }
+      // Ensure pre-existing localStorage sessions get mirrored into cookies immediately
+      if (SUPABASE_AUTH_STORAGE_KEY) {
+        persistentAuthStorage.getItem(SUPABASE_AUTH_STORAGE_KEY)
+      }
+      setSession(nextSession)
+    }
+
+    const clearStoredSession = () => {
+      try {
+        localStorage.removeItem(AUTH_SESSION_KEY)
+      } catch {
+        // ignore
+      }
+      if (SUPABASE_AUTH_STORAGE_KEY) {
+        persistentAuthStorage.removeItem(SUPABASE_AUTH_STORAGE_KEY)
+      }
+      setSession(null)
+    }
+
     const hydrateSession = async () => {
       try {
         if (typeof window !== 'undefined' && window.location.hash.includes('access_token=')) {
@@ -132,13 +202,7 @@ export function AuthProvider({ children }: PropsWithChildren) {
               refresh_token: refreshToken,
             })
             if (!cancelled && !error && data.session) {
-              localStorage.removeItem(DEMO_STORAGE_KEY)
-              try {
-                localStorage.setItem(AUTH_SESSION_KEY, JSON.stringify(data.session))
-              } catch {
-                // ignore storage quota errors
-              }
-              setSession(data.session)
+              saveActiveSession(data.session)
             }
           }
           window.history.replaceState(
@@ -148,17 +212,11 @@ export function AuthProvider({ children }: PropsWithChildren) {
           )
         }
 
-        const { data } = await client.auth.getSession()
+        const { data, error } = await client.auth.getSession()
         if (cancelled) return
 
         if (data?.session) {
-          localStorage.removeItem(DEMO_STORAGE_KEY)
-          try {
-            localStorage.setItem(AUTH_SESSION_KEY, JSON.stringify(data.session))
-          } catch {
-            // ignore storage quota errors
-          }
-          setSession(data.session)
+          saveActiveSession(data.session)
           if (typeof window !== 'undefined' && window.location.search.includes('code=')) {
             window.history.replaceState(
               null,
@@ -166,12 +224,16 @@ export function AuthProvider({ children }: PropsWithChildren) {
               window.location.pathname === '/login' ? '/' : window.location.pathname,
             )
           }
-        } else if (!localStorage.getItem(DEMO_STORAGE_KEY)) {
-          localStorage.removeItem(AUTH_SESSION_KEY)
-          setSession(null)
+        } else if (!persistentAuthStorage.getItem(DEMO_STORAGE_KEY)) {
+          // Only sign out if Supabase confirms no valid session (not on temporary offline/network glitches)
+          if (!isRetryableAuthError(error)) {
+            clearStoredSession()
+          }
         }
-      } catch {
-        // Keep current fallback state safely
+      } catch (err) {
+        if (!cancelled && !persistentAuthStorage.getItem(DEMO_STORAGE_KEY) && !isRetryableAuthError(err)) {
+          clearStoredSession()
+        }
       } finally {
         if (!cancelled) setLoading(false)
       }
@@ -182,21 +244,26 @@ export function AuthProvider({ children }: PropsWithChildren) {
     const { data: listener } = supabase.auth.onAuthStateChange((event, nextSession) => {
       if (cancelled) return
       if (nextSession) {
-        localStorage.removeItem(DEMO_STORAGE_KEY)
-        try {
-          localStorage.setItem(AUTH_SESSION_KEY, JSON.stringify(nextSession))
-        } catch {
-          // ignore storage quota errors
-        }
-        setSession(nextSession)
+        saveActiveSession(nextSession)
       } else if (event === 'SIGNED_OUT') {
-        localStorage.removeItem(AUTH_SESSION_KEY)
-        localStorage.removeItem(DEMO_STORAGE_KEY)
+        persistentAuthStorage.removeItem(DEMO_STORAGE_KEY)
         queryClient.clear()
-        setSession(null)
+        clearStoredSession()
       }
       setLoading(false)
     })
+
+    // Refresh session seamlessly when mobile PWA comes back to foreground or regains network
+    const handleResumeOrOnline = () => {
+      if (cancelled) return
+      if (persistentAuthStorage.getItem(DEMO_STORAGE_KEY)) return
+      if (typeof document !== 'undefined' && document.visibilityState === 'hidden') return
+      void client.auth.startAutoRefresh()
+      void client.auth.getSession()
+    }
+
+    window.addEventListener('online', handleResumeOrOnline)
+    document.addEventListener('visibilitychange', handleResumeOrOnline)
 
     // Generous safety timeout for slow mobile networks during OAuth exchange
     const timeout = setTimeout(() => {
@@ -206,6 +273,8 @@ export function AuthProvider({ children }: PropsWithChildren) {
     return () => {
       cancelled = true
       listener.subscription.unsubscribe()
+      window.removeEventListener('online', handleResumeOrOnline)
+      document.removeEventListener('visibilitychange', handleResumeOrOnline)
       clearTimeout(timeout)
     }
   }, [])
@@ -215,7 +284,7 @@ export function AuthProvider({ children }: PropsWithChildren) {
       throw new Error('Supabase client belum terkonfigurasi.')
     }
     // Clear any stale demo session before starting real Google OAuth
-    localStorage.removeItem(DEMO_STORAGE_KEY)
+    persistentAuthStorage.removeItem(DEMO_STORAGE_KEY)
 
     const redirectTo =
       typeof window !== 'undefined' ? `${window.location.origin}/` : 'https://fand-t.vercel.app/'
@@ -235,15 +304,26 @@ export function AuthProvider({ children }: PropsWithChildren) {
 
   const signInDemo = (name = 'Tamu') => {
     const mock = createMockSession(name)
-    localStorage.removeItem(AUTH_SESSION_KEY)
-    localStorage.setItem(DEMO_STORAGE_KEY, JSON.stringify(mock))
+    try {
+      localStorage.removeItem(AUTH_SESSION_KEY)
+    } catch {
+      // ignore
+    }
+    persistentAuthStorage.setItem(DEMO_STORAGE_KEY, JSON.stringify(mock))
     queryClient.clear()
     setSession(mock)
   }
 
   const signOut = async () => {
-    localStorage.removeItem(AUTH_SESSION_KEY)
-    localStorage.removeItem(DEMO_STORAGE_KEY)
+    try {
+      localStorage.removeItem(AUTH_SESSION_KEY)
+    } catch {
+      // ignore
+    }
+    persistentAuthStorage.removeItem(DEMO_STORAGE_KEY)
+    if (SUPABASE_AUTH_STORAGE_KEY) {
+      persistentAuthStorage.removeItem(SUPABASE_AUTH_STORAGE_KEY)
+    }
     queryClient.clear()
     setSession(null)
     if (supabase) {
