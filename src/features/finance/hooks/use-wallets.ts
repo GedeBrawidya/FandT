@@ -2,6 +2,7 @@ import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query'
 import { getWallets, getWalletBalances, createWallet, updateWallet, archiveWallet } from '@/features/finance/api/wallets'
 import type { WalletInsert } from '@/types/database'
 import { toast } from '@/components/ui/use-toast'
+import { getFriendlyErrorMessage } from '@/lib/errors'
 
 export function useWallets() {
   return useQuery({
@@ -25,15 +26,15 @@ export function useCreateWallet() {
       qc.invalidateQueries({ queryKey: ['wallets'] })
       qc.invalidateQueries({ queryKey: ['wallet-balances'] })
       toast({
-        title: 'New wallet added',
-        description: 'Wallet account created successfully.',
+        title: 'Dompet ditambahkan',
+        description: 'Akun dompet baru berhasil dibuat.',
         variant: 'success',
       })
     },
-    onError: (err: any) => {
+    onError: (err) => {
       toast({
-        title: 'Failed to add wallet',
-        description: err?.message || 'An error occurred.',
+        title: 'Gagal menambahkan dompet',
+        description: getFriendlyErrorMessage(err),
         variant: 'destructive',
       })
     },
@@ -49,15 +50,15 @@ export function useUpdateWallet() {
       qc.invalidateQueries({ queryKey: ['wallets'] })
       qc.invalidateQueries({ queryKey: ['wallet-balances'] })
       toast({
-        title: 'Wallet updated successfully',
-        description: 'Wallet details saved.',
+        title: 'Dompet diperbarui',
+        description: 'Perubahan detail dompet berhasil disimpan.',
         variant: 'success',
       })
     },
-    onError: (err: any) => {
+    onError: (err) => {
       toast({
-        title: 'Failed to update wallet',
-        description: err?.message || 'An error occurred.',
+        title: 'Gagal memperbarui dompet',
+        description: getFriendlyErrorMessage(err),
         variant: 'destructive',
       })
     },
@@ -72,15 +73,15 @@ export function useArchiveWallet() {
       qc.invalidateQueries({ queryKey: ['wallets'] })
       qc.invalidateQueries({ queryKey: ['wallet-balances'] })
       toast({
-        title: 'Wallet archived',
-        description: 'Wallet has been archived.',
+        title: 'Dompet diarsipkan',
+        description: 'Dompet tidak lagi dihitung dalam saldo aktif.',
         variant: 'default',
       })
     },
-    onError: (err: any) => {
+    onError: (err) => {
       toast({
-        title: 'Failed to archive wallet',
-        description: err?.message || 'An error occurred.',
+        title: 'Gagal mengarsipkan dompet',
+        description: getFriendlyErrorMessage(err),
         variant: 'destructive',
       })
     },

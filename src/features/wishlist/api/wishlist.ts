@@ -1,120 +1,181 @@
-import { format } from 'date-fns'
-import { supabase } from '@/lib/supabase'
+import { getApiContext } from '@/lib/supabase'
+import { getFriendlyErrorMessage } from '@/lib/errors'
+import { getJakartaDateStr } from '@/lib/format'
 import type { WishlistItem, WishlistContribution } from '@/types/database'
 import {
   addMockWishlistContribution,
   deleteMockWishlistItem,
   getMockWishlist,
   saveMockWishlistItem,
-  isUuid,
 } from '@/lib/mock-storage'
 
 export async function getWishlistItems(): Promise<
   (WishlistItem & { contributions: WishlistContribution[] })[]
 > {
-  if (supabase) {
-    try {
-      const { data: { user } } = await supabase.auth.getUser()
-      if (user && user.app_metadata?.provider !== 'demo') {
-        const { data, error } = await supabase
-          .from('wishlist_items')
-          .select('*, contributions:wishlist_contributions(*)')
-          .eq('user_id', user.id)
-          .order('priority', { ascending: false })
-        if (!error && data) return data as any
-        return []
-      }
-    } catch {
-      // fallback
-    }
+  const ctx = await getApiContext()
+
+  if (ctx.mode === 'demo') {
+    return getMockWishlist()
   }
-  return getMockWishlist() as any
+  if (ctx.mode === 'unauthenticated') {
+    return []
+  }
+
+  const { data, error } = await ctx.client
+    .from('wishlist_items')
+    .select('*, contributions:wishlist_contributions(*)')
+    .eq('user_id', ctx.user.id)
+    .order('priority', { ascending: false })
+
+  if (error) {
+    throw new Error(getFriendlyErrorMessage(error, 'Gagal memuat daftar wishlist.'))
+  }
+
+  return ((data as (WishlistItem & { contributions?: WishlistContribution[] })[]) ?? []).map((item) => ({
+    ...item,
+    contributions: item.contributions ?? [],
+  }))
 }
 
 export async function createWishlistItem(
-  data: Omit<WishlistItem, 'id' | 'created_at' | 'updated_at' | 'user_id' | 'achieved_at'>
+  data: Omit<WishlistItem, 'id' | 'created_at' | 'updated_at' | 'user_id' | 'achieved_at' | 'contributions'>,
 ): Promise<WishlistItem> {
-  if (supabase) {
-    try {
-      const { data: { user } } = await supabase.auth.getUser()
-      if (user && user.app_metadata?.provider !== 'demo') {
-        const { data: created, error } = await supabase
-          .from('wishlist_items')
-          .insert({ ...data, user_id: user.id })
-          .select()
-          .single()
-        if (!error && created) return created as WishlistItem
-      }
-    } catch {
-      // fallback
-    }
+  const ctx = await getApiContext()
+
+  if (ctx.mode === 'demo') {
+    return saveMockWishlistItem(data)
   }
-  return saveMockWishlistItem(data as any)
+  if (ctx.mode === 'unauthenticated') {
+    throw new Error('Kamu harus masuk terlebih dahulu untuk menambahkan target wishlist.')
+  }
+
+  const { data: created, error } = await ctx.client
+    .from('wishlist_items')
+    .insert({ ...data, user_id: ctx.user.id })
+    .select()
+    .single()
+
+  if (error || !created) {
+    throw new Error(getFriendlyErrorMessage(error, 'Gagal menambahkan target wishlist.'))
+  }
+
+  return created as WishlistItem
 }
 
 export async function updateWishlistItem(
   id: string,
-  data: Partial<WishlistItem>
+  data: Partial<WishlistItem>,
 ): Promise<WishlistItem> {
-  if (supabase && isUuid(id)) {
-    try {
-      const { data: updated, error } = await supabase
-        .from('wishlist_items')
-        .update(data)
-        .eq('id', id)
-        .select()
-        .single()
-      if (!error && updated) return updated as WishlistItem
-    } catch {
-      // fallback
-    }
+  const ctx = await getApiContext()
+
+  if (ctx.mode === 'demo') {
+    const current = getMockWishlist().find((item) => item.id === id)
+    if (!current) throw new Error('Target wishlist tidak ditemukan')
+    return saveMockWishlistItem({ ...current, ...data })
   }
-  const current = getMockWishlist().find((item) => item.id === id)
-  if (!current) throw new Error('Item wishlist tidak ditemukan')
-  return saveMockWishlistItem({ ...current, ...data })
+  if (ctx.mode === 'unauthenticated') {
+    throw new Error('Kamu harus masuk terlebih dahulu untuk mengubah target wishlist.')
+  }
+
+  const { contributions: _contrib, ...payload } = data
+  const { data: updated, error } = await ctx.client
+    .from('wishlist_items')
+    .update({ ...payload, updated_at: new Date().toISOString() })
+    .eq('id', id)
+    .eq('user_id', ctx.user.id)
+    .select()
+    .single()
+
+  if (error || !updated) {
+    throw new Error(getFriendlyErrorMessage(error, 'Gagal memperbarui target wishlist.'))
+  }
+
+  return updated as WishlistItem
 }
 
 export async function deleteWishlistItem(id: string): Promise<void> {
-  if (supabase && isUuid(id)) {
-    try {
-      const { error } = await supabase.from('wishlist_items').delete().eq('id', id)
-      if (!error) return
-    } catch {
-      // fallback
-    }
+  const ctx = await getApiContext()
+
+  if (ctx.mode === 'demo') {
+    deleteMockWishlistItem(id)
+    return
   }
-  deleteMockWishlistItem(id)
+  if (ctx.mode === 'unauthenticated') {
+    throw new Error('Kamu harus masuk terlebih dahulu untuk menghapus target wishlist.')
+  }
+
+  const { error } = await ctx.client
+    .from('wishlist_items')
+    .delete()
+    .eq('id', id)
+    .eq('user_id', ctx.user.id)
+
+  if (error) {
+    throw new Error(getFriendlyErrorMessage(error, 'Gagal menghapus target wishlist.'))
+  }
 }
 
 export async function addWishlistContribution({
   itemId,
   amount,
-  date = format(new Date(), 'yyyy-MM-dd'),
+  date = getJakartaDateStr(new Date()),
 }: {
   itemId: string
   amount: number
   date?: string
 }): Promise<WishlistContribution> {
-  if (supabase && isUuid(itemId)) {
-    try {
-      const { data, error } = await supabase
-        .from('wishlist_contributions')
-        .insert({
-          item_id: itemId,
-          amount,
-          contributed_on: date,
+  const ctx = await getApiContext()
+
+  if (ctx.mode === 'demo') {
+    return addMockWishlistContribution(itemId, amount)
+  }
+  if (ctx.mode === 'unauthenticated') {
+    throw new Error('Kamu harus masuk terlebih dahulu untuk mencatat setoran tabungan.')
+  }
+
+  const { data, error } = await ctx.client
+    .from('wishlist_contributions')
+    .insert({
+      item_id: itemId,
+      amount,
+      contributed_on: date,
+    })
+    .select()
+    .single()
+
+  if (error || !data) {
+    throw new Error(getFriendlyErrorMessage(error, 'Gagal mencatat setoran tabungan.'))
+  }
+
+  // Check if wishlist item reached 100% target and automatically mark achieved
+  const { data: itemWithContribs } = await ctx.client
+    .from('wishlist_items')
+    .select('id, target_price, status, contributions:wishlist_contributions(amount)')
+    .eq('id', itemId)
+    .eq('user_id', ctx.user.id)
+    .maybeSingle()
+
+  if (itemWithContribs) {
+    const contribs = (itemWithContribs.contributions as { amount: number }[] | null) ?? []
+    const totalSaved = contribs.reduce((sum, c) => sum + (c.amount || 0), 0)
+    if (totalSaved >= (itemWithContribs.target_price || 0) && itemWithContribs.status !== 'tercapai') {
+      await ctx.client
+        .from('wishlist_items')
+        .update({
+          status: 'tercapai',
+          achieved_at: new Date().toISOString(),
+          updated_at: new Date().toISOString(),
         })
-        .select()
-        .single()
-      if (!error && data) return data as WishlistContribution
-    } catch {
-      // fallback
+        .eq('id', itemId)
+        .eq('user_id', ctx.user.id)
+    } else if (itemWithContribs.status === 'impian') {
+      await ctx.client
+        .from('wishlist_items')
+        .update({ status: 'menabung', updated_at: new Date().toISOString() })
+        .eq('id', itemId)
+        .eq('user_id', ctx.user.id)
     }
   }
 
-  addMockWishlistContribution(itemId, amount)
-  const item = getMockWishlist().find((wishlistItem) => wishlistItem.id === itemId)
-  const contribution = item?.contributions.at(-1)
-  if (!contribution) throw new Error('Item wishlist tidak ditemukan')
-  return contribution as WishlistContribution
+  return data as WishlistContribution
 }

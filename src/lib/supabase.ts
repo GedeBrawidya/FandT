@@ -1,4 +1,6 @@
-import { createClient, type SupabaseClient } from '@supabase/supabase-js'
+import { createClient, type SupabaseClient, type User } from '@supabase/supabase-js'
+
+export const DEMO_STORAGE_KEY = 'ruang_demo_session'
 
 const url = import.meta.env.VITE_SUPABASE_URL
 const anonKey = import.meta.env.VITE_SUPABASE_ANON_KEY
@@ -7,6 +9,46 @@ export const hasSupabaseConfig = Boolean(url && anonKey)
 
 export const supabase: SupabaseClient | null = hasSupabaseConfig
   ? createClient(url!, anonKey!, {
-      auth: { persistSession: true, autoRefreshToken: true, detectSessionInUrl: true }
+      auth: { persistSession: true, autoRefreshToken: true, detectSessionInUrl: true },
     })
   : null
+
+export type ApiContext =
+  | { mode: 'supabase'; client: SupabaseClient; user: User }
+  | { mode: 'demo' }
+  | { mode: 'unauthenticated' }
+
+/**
+ * Resolves whether API calls should target Supabase for the active authenticated user,
+ * local mock storage for explicit Demo Mode, or reject when unauthenticated.
+ */
+export async function getApiContext(): Promise<ApiContext> {
+  if (supabase) {
+    const {
+      data: { session },
+    } = await supabase.auth.getSession()
+
+    if (session?.user && session.user.app_metadata?.provider !== 'demo') {
+      return { mode: 'supabase', client: supabase, user: session.user }
+    }
+
+    // Fallback check when session exists in memory/refresh queue
+    const {
+      data: { user },
+    } = await supabase.auth.getUser()
+
+    if (user && user.app_metadata?.provider !== 'demo') {
+      return { mode: 'supabase', client: supabase, user }
+    }
+  }
+
+  if (typeof window !== 'undefined' && localStorage.getItem(DEMO_STORAGE_KEY)) {
+    return { mode: 'demo' }
+  }
+
+  if (!supabase) {
+    return { mode: 'demo' }
+  }
+
+  return { mode: 'unauthenticated' }
+}

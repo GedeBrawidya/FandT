@@ -6,10 +6,10 @@ const Separator = forwardRef<HTMLDivElement, HTMLAttributes<HTMLDivElement>>(
     <div
       ref={ref}
       role="separator"
-      className={cn('h-px w-full bg-white/[0.1]', className)}
+      className={cn('h-px w-full bg-stone-200/80 dark:bg-white/[0.1]', className)}
       {...props}
     />
-  )
+  ),
 )
 Separator.displayName = 'Separator'
 

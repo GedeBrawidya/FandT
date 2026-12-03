@@ -1,6 +1,5 @@
-import { useState, useMemo } from 'react'
+import { useState, useMemo, useEffect } from 'react'
 import { Card } from '@/components/ui/card'
-import { Button } from '@/components/ui/button'
 import { Skeleton } from '@/components/ui/skeleton'
 import {
   useTransactions,
@@ -13,24 +12,40 @@ import { formatRupiah, formatDate } from '@/lib/format'
 import type { Transaction } from '@/types/database'
 import { confirmDialog } from '@/components/ui/confirm-dialog'
 import type { DateFilterValue } from '@/features/finance/components/date-filter-popover'
-import { Trash2, Edit2, RotateCcw, ArrowUpRight, ArrowDownLeft, ArrowLeftRight, Receipt } from 'lucide-react'
+import {
+  Trash2,
+  Edit2,
+  RotateCcw,
+  ArrowUpRight,
+  ArrowDownLeft,
+  ArrowLeftRight,
+  Receipt,
+} from 'lucide-react'
 
 interface TransactionListProps {
   dateFilter?: DateFilterValue
 }
 
 export function TransactionList({ dateFilter }: TransactionListProps = {}) {
-  const [typeFilter, setTypeFilter] = useState<string>('all')
+  const [typeFilter, setTypeFilter] = useState<'all' | 'expense' | 'income' | 'transfer'>('all')
   const [categoryFilter, setCategoryFilter] = useState<string>('all')
   const [editingTransaction, setEditingTransaction] = useState<Transaction | null>(null)
   const [isFormOpen, setIsFormOpen] = useState(false)
   const [lastDeletedId, setLastDeletedId] = useState<string | null>(null)
-  const [undoTimer, setUndoTimer] = useState<NodeJS.Timeout | null>(null)
+  const [undoTimer, setUndoTimer] = useState<ReturnType<typeof setTimeout> | null>(null)
 
-  const { data: categories = [] } = useCategories()
+  const categoryKind =
+    typeFilter === 'expense' || typeFilter === 'income' ? typeFilter : undefined
+  const { data: rawCategories = [] } = useCategories(categoryKind)
+  const financeCategories = useMemo(
+    () => rawCategories.filter((c) => c.kind !== 'task'),
+    [rawCategories],
+  )
+
   const { data: transactions = [], isLoading } = useTransactions({
     type: typeFilter === 'all' ? undefined : typeFilter,
-    categoryId: categoryFilter === 'all' ? undefined : categoryFilter,
+    categoryId:
+      typeFilter === 'transfer' || categoryFilter === 'all' ? undefined : categoryFilter,
     start: dateFilter?.start,
     end: dateFilter?.end,
   })
@@ -38,30 +53,48 @@ export function TransactionList({ dateFilter }: TransactionListProps = {}) {
   const softDeleteMutation = useSoftDeleteTransaction()
   const undoDeleteMutation = useUndoDeleteTransaction()
 
+  useEffect(() => {
+    return () => {
+      if (undoTimer) clearTimeout(undoTimer)
+    }
+  }, [undoTimer])
+
+  const handleTypeChange = (nextType: 'all' | 'expense' | 'income' | 'transfer') => {
+    setTypeFilter(nextType)
+    setCategoryFilter('all')
+  }
+
   const handleDelete = async (id: string) => {
     const ok = await confirmDialog({
-      title: 'Delete Transaction',
-      description: 'Are you sure you want to delete this transaction record?',
-      confirmText: 'Delete',
-      cancelText: 'Cancel',
+      title: 'Hapus Transaksi',
+      description: 'Yakin ingin menghapus catatan transaksi ini?',
+      confirmText: 'Hapus',
+      cancelText: 'Batal',
       variant: 'destructive',
     })
     if (!ok) return
-    await softDeleteMutation.mutateAsync(id)
-    setLastDeletedId(id)
+    try {
+      await softDeleteMutation.mutateAsync(id)
+      setLastDeletedId(id)
 
-    if (undoTimer) clearTimeout(undoTimer)
-    const timer = setTimeout(() => {
-      setLastDeletedId(null)
-    }, 5000)
-    setUndoTimer(timer)
+      if (undoTimer) clearTimeout(undoTimer)
+      const timer = setTimeout(() => {
+        setLastDeletedId(null)
+      }, 5000)
+      setUndoTimer(timer)
+    } catch {
+      // handled by hook toast
+    }
   }
 
   const handleUndo = async () => {
-    if (lastDeletedId) {
+    if (!lastDeletedId) return
+    try {
       await undoDeleteMutation.mutateAsync(lastDeletedId)
       setLastDeletedId(null)
       if (undoTimer) clearTimeout(undoTimer)
+    } catch {
+      // handled by hook toast
     }
   }
 
@@ -70,7 +103,6 @@ export function TransactionList({ dateFilter }: TransactionListProps = {}) {
     setIsFormOpen(true)
   }
 
-  // Group transactions by occurred_on
   const groupedTransactions = useMemo(() => {
     const groups: { [date: string]: { date: string; items: Transaction[]; dayTotal: number } } = {}
 
@@ -92,36 +124,41 @@ export function TransactionList({ dateFilter }: TransactionListProps = {}) {
 
   return (
     <div className="space-y-4">
-      {/* Undo Banner */}
+      {/* Undo Banner cleared cleanly from mobile FAB & dock */}
       {lastDeletedId && (
-        <div className="fixed bottom-20 left-4 right-4 md:left-auto md:right-8 md:bottom-8 z-50 flex items-center justify-between p-3.5 rounded-2xl bg-slate-900/90 border border-emerald-500/40 shadow-xl backdrop-blur-md">
-          <span className="text-xs text-slate-200">Transaction deleted</span>
+        <div className="fixed bottom-[calc(max(0.75rem,env(safe-area-inset-bottom))+4.9rem)] left-3 right-20 sm:left-auto sm:right-6 md:bottom-6 z-50 flex items-center justify-between gap-3 p-3 rounded-2xl bg-stone-900/95 dark:bg-stone-100/95 backdrop-blur-xl border border-white/15 shadow-2xl">
+          <span className="text-xs font-semibold text-white dark:text-stone-900">
+            Transaksi dihapus
+          </span>
           <button
+            type="button"
             onClick={handleUndo}
-            className="flex items-center gap-1.5 px-3 py-1 bg-emerald-400 text-slate-950 font-bold rounded-lg text-xs hover:bg-emerald-300 transition"
+            className="flex items-center gap-1.5 px-3 py-1.5 bg-amber-400 text-stone-950 font-bold rounded-xl text-xs hover:bg-amber-300 transition shrink-0"
           >
-            <RotateCcw size={14} /> Undo
+            <RotateCcw size={13} /> Pulihkan
           </button>
         </div>
       )}
 
       {/* Filters */}
       <div className="space-y-2">
-        {/* Type Filter Pills */}
         <div className="flex gap-1.5 overflow-x-auto pb-1 no-scrollbar">
-          {[
-            { id: 'all', label: 'All' },
-            { id: 'expense', label: 'Expense' },
-            { id: 'income', label: 'Income' },
-            { id: 'transfer', label: 'Transfer' },
-          ].map((item) => (
+          {(
+            [
+              { id: 'all', label: 'Semua' },
+              { id: 'expense', label: 'Pengeluaran' },
+              { id: 'income', label: 'Pemasukan' },
+              { id: 'transfer', label: 'Transfer' },
+            ] as const
+          ).map((item) => (
             <button
               key={item.id}
-              onClick={() => setTypeFilter(item.id)}
-              className={`shrink-0 px-3 py-1.5 rounded-xl text-xs font-semibold transition-all ${
+              type="button"
+              onClick={() => handleTypeChange(item.id)}
+              className={`shrink-0 px-3.5 py-1.5 rounded-xl text-xs font-semibold transition-all ${
                 typeFilter === item.id
                   ? 'bg-stone-900 text-white dark:bg-stone-100 dark:text-stone-900 shadow-sm'
-                  : 'bg-stone-100 dark:bg-stone-900 text-stone-600 dark:text-stone-400 hover:text-stone-900 dark:hover:text-stone-100'
+                  : 'bg-white dark:bg-stone-900 border border-stone-200/70 dark:border-white/[0.08] text-stone-600 dark:text-stone-300 hover:text-stone-900 dark:hover:text-stone-100'
               }`}
             >
               {item.label}
@@ -129,27 +166,28 @@ export function TransactionList({ dateFilter }: TransactionListProps = {}) {
           ))}
         </div>
 
-        {/* Category Pills */}
-        {categories.length > 0 && typeFilter !== 'transfer' && (
+        {financeCategories.length > 0 && typeFilter !== 'transfer' && (
           <div className="flex gap-1.5 overflow-x-auto pb-1 no-scrollbar">
             <button
+              type="button"
               onClick={() => setCategoryFilter('all')}
-              className={`shrink-0 px-2.5 py-1 rounded-lg text-xs font-medium transition-all ${
+              className={`shrink-0 px-3 py-1.5 rounded-lg text-xs font-medium transition-all ${
                 categoryFilter === 'all'
                   ? 'bg-stone-900 text-white dark:bg-stone-100 dark:text-stone-900'
-                  : 'text-stone-500 hover:text-stone-800 dark:hover:text-stone-300'
+                  : 'text-stone-500 hover:text-stone-900 dark:text-stone-400 dark:hover:text-stone-200'
               }`}
             >
-              All Categories
+              Semua Kategori
             </button>
-            {categories.map((c) => (
+            {financeCategories.map((c) => (
               <button
                 key={c.id}
+                type="button"
                 onClick={() => setCategoryFilter(c.id)}
-                className={`shrink-0 flex items-center gap-1.5 px-2.5 py-1 rounded-lg text-xs font-medium transition-all ${
+                className={`shrink-0 flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-medium transition-all ${
                   categoryFilter === c.id
                     ? 'bg-stone-900 text-white dark:bg-stone-100 dark:text-stone-900'
-                    : 'text-stone-500 hover:text-stone-800 dark:hover:text-stone-300'
+                    : 'text-stone-500 hover:text-stone-900 dark:text-stone-400 dark:hover:text-stone-200'
                 }`}
               >
                 <span className="w-1.5 h-1.5 rounded-full" style={{ backgroundColor: c.color }} />
@@ -169,23 +207,31 @@ export function TransactionList({ dateFilter }: TransactionListProps = {}) {
         </div>
       ) : groupedTransactions.length === 0 ? (
         <Card className="p-8 text-center flex flex-col items-center justify-center gap-3">
-          <Receipt size={32} className="text-slate-500" />
-          <p className="text-sm text-slate-400">No transaction history found.</p>
+          <Receipt size={32} className="text-stone-400" />
+          <p className="text-sm font-semibold text-stone-600 dark:text-stone-300">
+            Belum ada riwayat transaksi untuk filter ini.
+          </p>
         </Card>
       ) : (
         <div className="space-y-4">
           {groupedTransactions.map((group) => (
             <div key={group.date} className="space-y-2">
-              {/* Group Header */}
-              <div className="flex items-center justify-between px-1 text-xs text-slate-400">
+              <div className="flex items-center justify-between px-1 text-xs text-stone-500 dark:text-stone-400">
                 <span className="font-semibold">{formatDate(group.date)}</span>
-                <span className={`tabular-nums font-semibold ${group.dayTotal < 0 ? 'text-red-400' : 'text-emerald-400'}`}>
-                  {group.dayTotal < 0 ? `-${formatRupiah(Math.abs(group.dayTotal))}` : `+${formatRupiah(group.dayTotal)}`}
+                <span
+                  className={`tabular-nums font-bold ${
+                    group.dayTotal < 0
+                      ? 'text-rose-600 dark:text-rose-400'
+                      : 'text-emerald-600 dark:text-emerald-400'
+                  }`}
+                >
+                  {group.dayTotal < 0
+                    ? `-${formatRupiah(Math.abs(group.dayTotal))}`
+                    : `+${formatRupiah(group.dayTotal)}`}
                 </span>
               </div>
 
-              {/* Items in this date */}
-              <div className="space-y-1.5">
+              <div className="space-y-2">
                 {group.items.map((tx) => {
                   const isExpense = tx.type === 'expense'
                   const isIncome = tx.type === 'income'
@@ -193,17 +239,16 @@ export function TransactionList({ dateFilter }: TransactionListProps = {}) {
                   return (
                     <Card
                       key={tx.id}
-                      className="group p-3 flex items-center justify-between border border-stone-200/80 dark:border-white/[0.08] hover:border-stone-300 dark:hover:border-white/[0.16] transition-colors"
+                      className="group p-3 sm:p-3.5 flex items-center justify-between gap-2.5 border border-stone-200/80 dark:border-white/[0.08] hover:border-stone-300 dark:hover:border-white/[0.16] transition-colors"
                     >
-                      <div className="flex items-center gap-3 min-w-0">
-                        {/* Icon */}
+                      <div className="flex items-center gap-2.5 sm:gap-3 min-w-0 flex-1">
                         <div
                           className={`p-2 rounded-xl shrink-0 ${
                             isExpense
-                              ? 'bg-red-500/10 text-red-400'
+                              ? 'bg-rose-500/10 text-rose-600 dark:text-rose-400'
                               : isIncome
-                              ? 'bg-emerald-500/10 text-emerald-400'
-                              : 'bg-sky-500/10 text-sky-400'
+                              ? 'bg-emerald-500/10 text-emerald-600 dark:text-emerald-400'
+                              : 'bg-sky-500/10 text-sky-600 dark:text-sky-400'
                           }`}
                         >
                           {isExpense ? (
@@ -215,33 +260,35 @@ export function TransactionList({ dateFilter }: TransactionListProps = {}) {
                           )}
                         </div>
 
-                        {/* Details */}
-                        <div className="min-w-0">
-                          <div className="flex items-center gap-2">
+                        <div className="min-w-0 flex-1">
+                          <div className="flex items-center gap-1.5">
                             {tx.category && (
                               <span
                                 className="w-2 h-2 rounded-full shrink-0"
                                 style={{ backgroundColor: tx.category.color }}
                               />
                             )}
-                            <span className="text-sm font-semibold text-stone-900 dark:text-stone-100 truncate">
-                              {tx.category ? tx.category.name : tx.type === 'transfer' ? 'Wallet Transfer' : 'Uncategorized'}
+                            <span className="text-xs sm:text-sm font-semibold text-stone-900 dark:text-stone-100 truncate">
+                              {tx.category
+                                ? tx.category.name
+                                : tx.type === 'transfer'
+                                ? 'Transfer Dompet'
+                                : 'Tanpa Kategori'}
                             </span>
                           </div>
                           {tx.note && (
-                            <p className="text-xs text-stone-500 dark:text-stone-400 truncate mt-0.5 max-w-[200px] sm:max-w-xs">
+                            <p className="text-[11px] sm:text-xs text-stone-500 dark:text-stone-400 truncate mt-0.5">
                               {tx.note}
                             </p>
                           )}
                         </div>
                       </div>
 
-                      {/* Amount & Actions */}
-                      <div className="flex items-center gap-2">
+                      <div className="flex items-center gap-1.5 sm:gap-2 shrink-0">
                         <span
-                          className={`text-sm font-bold tabular-nums shrink-0 ${
+                          className={`text-xs sm:text-sm font-bold tabular-nums ${
                             isExpense
-                              ? 'text-red-600 dark:text-red-400'
+                              ? 'text-rose-600 dark:text-rose-400'
                               : isIncome
                               ? 'text-emerald-600 dark:text-emerald-400'
                               : 'text-sky-600 dark:text-sky-400'
@@ -251,17 +298,16 @@ export function TransactionList({ dateFilter }: TransactionListProps = {}) {
                           {formatRupiah(tx.amount)}
                         </span>
 
-                        {/* Action buttons (always visible and easy to click) */}
-                        <div className="flex items-center gap-1 shrink-0 ml-1">
+                        <div className="flex items-center gap-1">
                           <button
                             type="button"
                             onClick={(e) => {
                               e.stopPropagation()
                               handleEdit(tx)
                             }}
-                            className="p-1.5 rounded-lg text-stone-500 dark:text-stone-400 hover:text-stone-900 dark:hover:text-stone-100 hover:bg-stone-100 dark:hover:bg-stone-800 border border-stone-200/60 dark:border-white/[0.08] transition-colors"
-                            title="Edit transaksi"
-                            aria-label="Edit transaksi"
+                            className="h-8 w-8 rounded-lg flex items-center justify-center text-stone-500 dark:text-stone-400 hover:text-stone-900 dark:hover:text-stone-100 hover:bg-stone-100 dark:hover:bg-stone-800 border border-stone-200/70 dark:border-white/[0.08] transition-colors"
+                            title="Ubah transaksi"
+                            aria-label="Ubah transaksi"
                           >
                             <Edit2 size={13} />
                           </button>
@@ -271,7 +317,7 @@ export function TransactionList({ dateFilter }: TransactionListProps = {}) {
                               e.stopPropagation()
                               handleDelete(tx.id)
                             }}
-                            className="p-1.5 rounded-lg text-rose-500 hover:text-rose-700 dark:hover:text-rose-400 hover:bg-rose-50 dark:hover:bg-rose-950/30 border border-rose-200/50 dark:border-rose-900/40 transition-colors"
+                            className="h-8 w-8 rounded-lg flex items-center justify-center text-rose-500 hover:text-rose-700 dark:hover:text-rose-400 hover:bg-rose-50 dark:hover:bg-rose-950/30 border border-rose-200/60 dark:border-rose-900/40 transition-colors"
                             title="Hapus transaksi"
                             aria-label="Hapus transaksi"
                           >
@@ -288,7 +334,6 @@ export function TransactionList({ dateFilter }: TransactionListProps = {}) {
         </div>
       )}
 
-      {/* Edit Form */}
       <TransactionForm
         open={isFormOpen}
         onClose={() => setIsFormOpen(false)}

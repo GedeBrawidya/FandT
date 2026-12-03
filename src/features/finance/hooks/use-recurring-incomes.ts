@@ -6,6 +6,8 @@ import {
   deleteRecurringIncome,
 } from '@/features/finance/api/recurring-incomes'
 import type { InsertRecurringIncome, RecurringIncome } from '@/types/database'
+import { toast } from '@/components/ui/use-toast'
+import { getFriendlyErrorMessage } from '@/lib/errors'
 
 export function useRecurringIncomes() {
   return useQuery({
@@ -20,6 +22,17 @@ export function useCreateRecurringIncome() {
     mutationFn: (data: Omit<InsertRecurringIncome, 'user_id'>) => createRecurringIncome(data),
     onSuccess: () => {
       qc.invalidateQueries({ queryKey: ['recurring-incomes'] })
+      toast({
+        title: 'Pemasukan rutin ditambahkan',
+        variant: 'success',
+      })
+    },
+    onError: (err) => {
+      toast({
+        title: 'Gagal menambahkan pemasukan rutin',
+        description: getFriendlyErrorMessage(err),
+        variant: 'destructive',
+      })
     },
   })
 }
@@ -31,6 +44,17 @@ export function useUpdateRecurringIncome() {
       updateRecurringIncome(id, data),
     onSuccess: () => {
       qc.invalidateQueries({ queryKey: ['recurring-incomes'] })
+      toast({
+        title: 'Pemasukan rutin diperbarui',
+        variant: 'success',
+      })
+    },
+    onError: (err) => {
+      toast({
+        title: 'Gagal memperbarui pemasukan rutin',
+        description: getFriendlyErrorMessage(err),
+        variant: 'destructive',
+      })
     },
   })
 }
@@ -41,6 +65,17 @@ export function useDeleteRecurringIncome() {
     mutationFn: (id: string) => deleteRecurringIncome(id),
     onSuccess: () => {
       qc.invalidateQueries({ queryKey: ['recurring-incomes'] })
+      toast({
+        title: 'Pemasukan rutin dihapus',
+        variant: 'default',
+      })
+    },
+    onError: (err) => {
+      toast({
+        title: 'Gagal menghapus pemasukan rutin',
+        description: getFriendlyErrorMessage(err),
+        variant: 'destructive',
+      })
     },
   })
 }

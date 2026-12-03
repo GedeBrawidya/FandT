@@ -2,6 +2,7 @@ import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query'
 import { getCategories, createCategory, updateCategory, archiveCategory } from '@/features/finance/api/categories'
 import type { CategoryInsert } from '@/types/database'
 import { toast } from '@/components/ui/use-toast'
+import { getFriendlyErrorMessage } from '@/lib/errors'
 
 export function useCategories(kind?: 'expense' | 'income' | 'task') {
   return useQuery({
@@ -17,14 +18,14 @@ export function useCreateCategory() {
     onSuccess: () => {
       qc.invalidateQueries({ queryKey: ['categories'] })
       toast({
-        title: 'Category added successfully',
+        title: 'Kategori ditambahkan',
         variant: 'success',
       })
     },
-    onError: (err: any) => {
+    onError: (err) => {
       toast({
-        title: 'Failed to add category',
-        description: err?.message,
+        title: 'Gagal menambahkan kategori',
+        description: getFriendlyErrorMessage(err),
         variant: 'destructive',
       })
     },
@@ -39,14 +40,14 @@ export function useUpdateCategory() {
     onSuccess: () => {
       qc.invalidateQueries({ queryKey: ['categories'] })
       toast({
-        title: 'Category updated successfully',
+        title: 'Kategori diperbarui',
         variant: 'success',
       })
     },
-    onError: (err: any) => {
+    onError: (err) => {
       toast({
-        title: 'Failed to update category',
-        description: err?.message,
+        title: 'Gagal memperbarui kategori',
+        description: getFriendlyErrorMessage(err),
         variant: 'destructive',
       })
     },
@@ -60,14 +61,14 @@ export function useArchiveCategory() {
     onSuccess: () => {
       qc.invalidateQueries({ queryKey: ['categories'] })
       toast({
-        title: 'Category archived',
+        title: 'Kategori diarsipkan',
         variant: 'default',
       })
     },
-    onError: (err: any) => {
+    onError: (err) => {
       toast({
-        title: 'Failed to archive category',
-        description: err?.message,
+        title: 'Gagal mengarsipkan kategori',
+        description: getFriendlyErrorMessage(err),
         variant: 'destructive',
       })
     },

@@ -5,19 +5,21 @@ import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
 import { Select } from '@/components/ui/select'
 import { Skeleton } from '@/components/ui/skeleton'
-import { useBudgetPeriod, useUpdateSavingsTarget } from '@/features/finance/hooks/use-allowance'
-import { createOrEnsurePeriod } from '@/features/finance/api/budget-periods'
+import {
+  useBudgetPeriod,
+  useCreatePeriod,
+  useUpdateSavingsTarget,
+} from '@/features/finance/hooks/use-allowance'
 import { formatDate } from '@/lib/format'
-import { Calendar, Target, CheckCircle2 } from 'lucide-react'
+import { Calendar, Target } from 'lucide-react'
 
 export function BudgetPeriodSettings() {
-  const { data: period, isLoading, refetch } = useBudgetPeriod()
+  const { data: period, isLoading } = useBudgetPeriod()
   const updateTargetMutation = useUpdateSavingsTarget()
+  const createPeriodMutation = useCreatePeriod()
 
   const [savingsTarget, setSavingsTarget] = useState<string>('0')
   const [periodStartDay, setPeriodStartDay] = useState<number>(1)
-  const [isSaving, setIsSaving] = useState(false)
-  const [successMsg, setSuccessMsg] = useState(false)
 
   useEffect(() => {
     if (period) {
@@ -27,9 +29,8 @@ export function BudgetPeriodSettings() {
 
   const handleSave = async (e: React.FormEvent) => {
     e.preventDefault()
-    setIsSaving(true)
-    setSuccessMsg(false)
-    const targetNum = savingsTarget.trim() === '' ? 0 : Math.max(0, parseInt(savingsTarget, 10) || 0)
+    const targetNum =
+      savingsTarget.trim() === '' ? 0 : Math.max(0, parseInt(savingsTarget, 10) || 0)
     try {
       if (period) {
         await updateTargetMutation.mutateAsync({
@@ -37,15 +38,13 @@ export function BudgetPeriodSettings() {
           amount: targetNum,
         })
       } else {
-        await createOrEnsurePeriod(periodStartDay)
-        await refetch()
+        await createPeriodMutation.mutateAsync({
+          periodStartDay,
+          savingsTarget: targetNum,
+        })
       }
-      setSuccessMsg(true)
-      setTimeout(() => setSuccessMsg(false), 3000)
-    } catch (err) {
-      console.error('Failed to update period settings:', err)
-    } finally {
-      setIsSaving(false)
+    } catch {
+      // handled by hook toast
     }
   }
 
@@ -59,37 +58,41 @@ export function BudgetPeriodSettings() {
     )
   }
 
+  const isPending = updateTargetMutation.isPending || createPeriodMutation.isPending
+
   return (
-    <Card className="p-6 space-y-6">
+    <Card className="p-5 sm:p-6 space-y-6">
       <div className="flex items-center gap-2">
         <Calendar className="text-amber-600 dark:text-amber-400" size={20} />
-        <h2 className="text-base font-bold text-stone-900 dark:text-stone-100">Pengaturan Periode &amp; Budget</h2>
+        <h2 className="text-base font-bold text-stone-900 dark:text-stone-100">
+          Pengaturan Periode & Budget
+        </h2>
       </div>
 
-      {/* Current Active Period Card */}
       <div className="p-4 rounded-2xl bg-stone-50 dark:bg-white/[0.04] border border-stone-200/80 dark:border-white/[0.08] space-y-1.5">
-        <span className="text-xs text-stone-500 dark:text-stone-400 font-medium">Current Active Period</span>
+        <span className="text-xs text-stone-500 dark:text-stone-400 font-medium">
+          Periode Aktif Saat Ini
+        </span>
         {period ? (
-          <div className="flex items-center justify-between">
+          <div className="flex flex-wrap items-center justify-between gap-2">
             <span className="text-sm font-semibold text-stone-900 dark:text-stone-100">
               {formatDate(period.start_date)} — {formatDate(period.end_date)}
             </span>
             <span className="text-xs px-2.5 py-0.5 rounded-full bg-emerald-500/15 text-emerald-700 dark:text-emerald-300 font-semibold border border-emerald-500/30">
-              Active
+              Aktif
             </span>
           </div>
         ) : (
           <p className="text-sm text-amber-700 dark:text-amber-300 font-medium">
-            No active budget period found for this month.
+            Belum ada periode budget aktif untuk bulan ini. Pilih tanggal gajian di bawah untuk mengaktifkan.
           </p>
         )}
       </div>
 
       <form onSubmit={handleSave} className="space-y-4">
-        {/* Savings Target */}
         <div className="space-y-1.5">
-          <Label htmlFor="savings-target" className="flex items-center gap-1.5 text-stone-800 dark:text-stone-200 font-semibold">
-            <Target size={14} className="text-amber-500" /> Period Savings Target (Rp)
+          <Label htmlFor="savings-target" className="flex items-center gap-1.5 font-semibold">
+            <Target size={14} className="text-amber-500" /> Target Tabungan Periode (Rp)
           </Label>
           <Input
             id="savings-target"
@@ -104,45 +107,34 @@ export function BudgetPeriodSettings() {
             className="text-base font-semibold"
           />
           <p className="text-xs text-stone-500 dark:text-stone-400">
-            Savings target is set aside before calculating the daily allowance.
+            Target tabungan otomatis disisihkan sebelum menghitung jatah pengeluaran harian.
           </p>
         </div>
 
-        {/* Period Start Day (only if no period or initializing) */}
         {!period && (
           <div className="space-y-1.5">
-            <Label htmlFor="period-day" className="text-stone-800 dark:text-stone-200 font-semibold">Cycle Start Day / Payday</Label>
+            <Label htmlFor="period-day" className="font-semibold">
+              Tanggal Awal Siklus / Gajian
+            </Label>
             <Select
               id="period-day"
               value={periodStartDay}
               onChange={(e) => setPeriodStartDay(Number(e.target.value))}
-              className="bg-white dark:bg-stone-900"
             >
               {Array.from({ length: 28 }, (_, i) => i + 1).map((d) => (
                 <option key={d} value={d}>
-                  Day {d} of each month
+                  Tanggal {d} setiap bulan
                 </option>
               ))}
             </Select>
             <p className="text-xs text-stone-500 dark:text-stone-400">
-              Your budget cycle runs from this date to the next monthly cycle.
+              Siklus budget akan berjalan dari tanggal ini hingga tanggal sebelum siklus bulan berikutnya.
             </p>
           </div>
         )}
 
-        {/* Success Feedback */}
-        {successMsg && (
-          <div className="flex items-center gap-2 p-3 rounded-xl bg-emerald-500/15 border border-emerald-500/30 text-emerald-800 dark:text-emerald-300 text-xs">
-            <CheckCircle2 size={16} /> Settings saved successfully!
-          </div>
-        )}
-
-        <Button
-          type="submit"
-          disabled={isSaving || updateTargetMutation.isPending}
-          className="w-full lisso-btn-black font-bold"
-        >
-          {isSaving ? 'Saving...' : 'Save Settings'}
+        <Button type="submit" disabled={isPending} className="w-full font-bold">
+          {isPending ? 'Menyimpan...' : period ? 'Simpan Pengaturan' : 'Aktifkan Periode Budget'}
         </Button>
       </form>
     </Card>

@@ -7,10 +7,10 @@ const Select = forwardRef<HTMLSelectElement, SelectProps>(({ className, children
   <select
     ref={ref}
     className={cn(
-      'flex h-11 w-full rounded-xl border border-white/[0.14] bg-[#101827] px-3 py-2 text-sm text-slate-50 transition-colors',
-      'focus:outline-none focus:border-emerald-400/60 focus:ring-1 focus:ring-emerald-400/40',
+      'flex h-11 w-full rounded-2xl border border-stone-200/80 dark:border-white/[0.08] bg-stone-50/90 dark:bg-stone-800/70 px-3.5 py-2 text-base sm:text-xs font-medium text-stone-900 dark:text-stone-100 transition-colors',
+      'focus:outline-none focus:border-stone-900/60 dark:focus:border-white/40 focus:ring-1 focus:ring-stone-900/20 dark:focus:ring-white/20',
       'disabled:cursor-not-allowed disabled:opacity-50',
-      className
+      className,
     )}
     {...props}
   >

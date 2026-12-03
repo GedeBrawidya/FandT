@@ -8,6 +8,7 @@ import {
 } from '@/features/wishlist/api/wishlist'
 import type { WishlistItem } from '@/types/database'
 import { toast } from '@/components/ui/use-toast'
+import { getFriendlyErrorMessage } from '@/lib/errors'
 
 export function useWishlist() {
   const qc = useQueryClient()
@@ -22,15 +23,15 @@ export function useWishlist() {
     onSuccess: () => {
       qc.invalidateQueries({ queryKey: ['wishlist-items'] })
       toast({
-        title: 'Dream target added successfully',
-        description: 'Start saving towards your goal!',
+        title: 'Target impian ditambahkan',
+        description: 'Mulai menabung untuk mewujudkan target barumu!',
         variant: 'success',
       })
     },
-    onError: (err: any) => {
+    onError: (err) => {
       toast({
-        title: 'Failed to add dream target',
-        description: err?.message,
+        title: 'Gagal menambahkan target impian',
+        description: getFriendlyErrorMessage(err),
         variant: 'destructive',
       })
     },
@@ -42,14 +43,14 @@ export function useWishlist() {
     onSuccess: () => {
       qc.invalidateQueries({ queryKey: ['wishlist-items'] })
       toast({
-        title: 'Dream target updated successfully',
+        title: 'Target impian diperbarui',
         variant: 'success',
       })
     },
-    onError: (err: any) => {
+    onError: (err) => {
       toast({
-        title: 'Failed to update dream target',
-        description: err?.message,
+        title: 'Gagal memperbarui target impian',
+        description: getFriendlyErrorMessage(err),
         variant: 'destructive',
       })
     },
@@ -60,14 +61,14 @@ export function useWishlist() {
     onSuccess: () => {
       qc.invalidateQueries({ queryKey: ['wishlist-items'] })
       toast({
-        title: 'Dream target removed',
+        title: 'Target impian dihapus',
         variant: 'default',
       })
     },
-    onError: (err: any) => {
+    onError: (err) => {
       toast({
-        title: 'Failed to delete dream target',
-        description: err?.message,
+        title: 'Gagal menghapus target impian',
+        description: getFriendlyErrorMessage(err),
         variant: 'destructive',
       })
     },
@@ -78,15 +79,15 @@ export function useWishlist() {
     onSuccess: () => {
       qc.invalidateQueries({ queryKey: ['wishlist-items'] })
       toast({
-        title: 'Savings deposit recorded',
-        description: 'Your progress is getting closer to the goal!',
+        title: 'Setoran tabungan dicatat',
+        description: 'Progres menuju target impianmu makin dekat!',
         variant: 'success',
       })
     },
-    onError: (err: any) => {
+    onError: (err) => {
       toast({
-        title: 'Failed to record savings deposit',
-        description: err?.message,
+        title: 'Gagal mencatat setoran tabungan',
+        description: getFriendlyErrorMessage(err),
         variant: 'destructive',
       })
     },
@@ -95,6 +96,7 @@ export function useWishlist() {
   return {
     items: query.data ?? [],
     isLoading: query.isLoading,
+    isError: query.isError,
     createItem: createMutation,
     updateItem: updateMutation,
     deleteItem: deleteMutation,

@@ -2,7 +2,6 @@ import { useEffect } from 'react'
 import { useForm } from 'react-hook-form'
 import { zodResolver } from '@hookform/resolvers/zod'
 import { z } from 'zod'
-import { format } from 'date-fns'
 import { Dialog, DialogHeader, DialogTitle } from '@/components/ui/dialog'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
@@ -11,26 +10,32 @@ import { Select } from '@/components/ui/select'
 import { useCategories } from '@/features/finance/hooks/use-categories'
 import { useWallets } from '@/features/finance/hooks/use-wallets'
 import { useCreateTransaction, useUpdateTransaction } from '@/features/finance/hooks/use-transactions'
+import { getJakartaDateStr } from '@/lib/format'
 import type { Transaction } from '@/types/database'
 import { confirmDialog } from '@/components/ui/confirm-dialog'
 
-const transactionSchema = z.object({
-  type: z.enum(['expense', 'income', 'transfer']),
-  amount: z.coerce.number().positive('Jumlah harus lebih dari 0'),
-  occurred_on: z.string().min(1, 'Tanggal wajib diisi'),
-  category_id: z.string().optional().nullable(),
-  wallet_id: z.string().optional().nullable(),
-  to_wallet_id: z.string().optional().nullable(),
-  note: z.string().optional().nullable(),
-}).refine((data) => {
-  if (data.type === 'transfer') {
-    return data.wallet_id && data.to_wallet_id && data.wallet_id !== data.to_wallet_id
-  }
-  return true
-}, {
-  message: 'Source and destination wallets must be different and selected',
-  path: ['to_wallet_id'],
-})
+const transactionSchema = z
+  .object({
+    type: z.enum(['expense', 'income', 'transfer']),
+    amount: z.coerce.number().positive('Jumlah harus lebih dari Rp 0'),
+    occurred_on: z.string().min(1, 'Tanggal wajib diisi'),
+    category_id: z.string().optional().nullable(),
+    wallet_id: z.string().optional().nullable(),
+    to_wallet_id: z.string().optional().nullable(),
+    note: z.string().optional().nullable(),
+  })
+  .refine(
+    (data) => {
+      if (data.type === 'transfer') {
+        return Boolean(data.wallet_id && data.to_wallet_id && data.wallet_id !== data.to_wallet_id)
+      }
+      return Boolean(data.wallet_id)
+    },
+    {
+      message: 'Pilih dompet yang valid (dompet asal dan tujuan harus berbeda untuk transfer)',
+      path: ['wallet_id'],
+    },
+  )
 
 type TransactionFormData = z.infer<typeof transactionSchema>
 
@@ -56,7 +61,7 @@ export function TransactionForm({ open, onClose, transaction }: TransactionFormP
     defaultValues: {
       type: 'expense',
       amount: 0,
-      occurred_on: format(new Date(), 'yyyy-MM-dd'),
+      occurred_on: getJakartaDateStr(new Date()),
       category_id: null,
       wallet_id: null,
       to_wallet_id: null,
@@ -65,10 +70,15 @@ export function TransactionForm({ open, onClose, transaction }: TransactionFormP
   })
 
   const currentType = watch('type')
+  const currentWalletId = watch('wallet_id')
+  const currentCategoryId = watch('category_id')
   const { data: categories = [] } = useCategories(currentType === 'transfer' ? undefined : currentType)
   const { data: wallets = [] } = useWallets()
 
+  const activeWallets = wallets.filter((w) => !w.is_archived)
+
   useEffect(() => {
+    if (!open) return
     if (transaction) {
       reset({
         type: transaction.type,
@@ -83,22 +93,33 @@ export function TransactionForm({ open, onClose, transaction }: TransactionFormP
       reset({
         type: 'expense',
         amount: 0,
-        occurred_on: format(new Date(), 'yyyy-MM-dd'),
-        category_id: categories[0]?.id || null,
-        wallet_id: wallets[0]?.id || null,
-        to_wallet_id: null,
+        occurred_on: getJakartaDateStr(new Date()),
+        category_id: '',
+        wallet_id: '',
+        to_wallet_id: '',
         note: '',
       })
     }
   }, [transaction, reset, open])
 
+  // Populate default wallet & category when lists load without wiping user changes
+  useEffect(() => {
+    if (!open || transaction) return
+    if (!currentWalletId && activeWallets.length > 0) {
+      setValue('wallet_id', activeWallets[0].id)
+    }
+    if (currentType !== 'transfer' && !currentCategoryId && categories.length > 0) {
+      setValue('category_id', categories[0].id)
+    }
+  }, [open, transaction, currentType, currentWalletId, currentCategoryId, activeWallets, categories, setValue])
+
   const onSubmit = async (values: TransactionFormData) => {
     try {
       if (transaction) {
         const ok = await confirmDialog({
-          title: 'Save Transaction',
-          description: 'Save updates to this transaction record?',
-          confirmText: 'Save',
+          title: 'Simpan Perubahan Transaksi',
+          description: 'Simpan pembaruan pada catatan transaksi ini?',
+          confirmText: 'Simpan',
           variant: 'default',
         })
         if (!ok) return
@@ -108,9 +129,9 @@ export function TransactionForm({ open, onClose, transaction }: TransactionFormP
             type: values.type,
             amount: values.amount,
             occurred_on: values.occurred_on,
-            category_id: values.type === 'transfer' ? null : (values.category_id || null),
+            category_id: values.type === 'transfer' ? null : values.category_id || null,
             wallet_id: values.wallet_id || null,
-            to_wallet_id: values.type === 'transfer' ? (values.to_wallet_id || null) : null,
+            to_wallet_id: values.type === 'transfer' ? values.to_wallet_id || null : null,
             note: values.note?.trim() || null,
           },
         })
@@ -119,76 +140,77 @@ export function TransactionForm({ open, onClose, transaction }: TransactionFormP
           type: values.type,
           amount: values.amount,
           occurred_on: values.occurred_on,
-          category_id: values.type === 'transfer' ? null : (values.category_id || null),
+          category_id: values.type === 'transfer' ? null : values.category_id || null,
           wallet_id: values.wallet_id || null,
-          to_wallet_id: values.type === 'transfer' ? (values.to_wallet_id || null) : null,
+          to_wallet_id: values.type === 'transfer' ? values.to_wallet_id || null : null,
           bill_id: null,
           note: values.note?.trim() || null,
           deleted_at: null,
         })
       }
       onClose()
-    } catch (err) {
-      console.error('Failed to submit transaction:', err)
+    } catch {
+      // handled by hook toast
     }
   }
-
-  const activeWallets = wallets.filter(w => !w.is_archived)
 
   return (
     <Dialog open={open} onClose={onClose} className="max-w-md">
       <DialogHeader>
-        <DialogTitle>{transaction ? 'Edit Transaction' : 'Add Transaction'}</DialogTitle>
+        <DialogTitle>{transaction ? 'Ubah Transaksi' : 'Tambah Transaksi'}</DialogTitle>
       </DialogHeader>
 
       <form onSubmit={handleSubmit(onSubmit)} className="space-y-4">
         {/* Type Toggle */}
-        <div className="grid grid-cols-3 gap-1 p-1 bg-white/5 rounded-2xl border border-white/10">
+        <div className="grid grid-cols-3 gap-1 p-1 bg-stone-100 dark:bg-stone-800/80 rounded-2xl border border-stone-200/70 dark:border-white/[0.08]">
           {(['expense', 'income', 'transfer'] as const).map((t) => (
             <button
               key={t}
               type="button"
-              onClick={() => setValue('type', t)}
-              className={`py-2 rounded-xl text-xs font-semibold transition-all ${
+              onClick={() => {
+                setValue('type', t)
+                setValue('category_id', '')
+                if (t !== 'transfer') setValue('to_wallet_id', '')
+              }}
+              className={`min-h-[38px] py-2 rounded-xl text-xs font-bold transition-all ${
                 currentType === t
                   ? t === 'expense'
-                    ? 'bg-red-500 text-white shadow'
+                    ? 'bg-rose-600 text-white shadow-xs'
                     : t === 'income'
-                    ? 'bg-emerald-400 text-slate-950 shadow'
-                    : 'bg-sky-400 text-slate-950 shadow'
-                  : 'text-slate-400 hover:text-slate-200'
+                    ? 'bg-emerald-600 text-white shadow-xs'
+                    : 'bg-sky-600 text-white shadow-xs'
+                  : 'text-stone-600 dark:text-stone-300 hover:text-stone-900 dark:hover:text-white'
               }`}
             >
-              {t === 'expense' ? 'Expense' : t === 'income' ? 'Income' : 'Transfer'}
+              {t === 'expense' ? 'Pengeluaran' : t === 'income' ? 'Pemasukan' : 'Transfer'}
             </button>
           ))}
         </div>
 
         {/* Amount */}
         <div className="space-y-1.5">
-          <Label htmlFor="tx-amount">Amount (Rp)</Label>
+          <Label htmlFor="tx-amount">Nominal (Rp)</Label>
           <Input
             id="tx-amount"
             type="number"
+            min={1}
             placeholder="0"
             className="text-lg font-bold"
             {...register('amount')}
           />
           {errors.amount && (
-            <p className="text-xs text-red-400">{errors.amount.message}</p>
+            <p className="text-xs font-medium text-rose-600 dark:text-rose-400">
+              {errors.amount.message}
+            </p>
           )}
         </div>
 
-        {/* Category (only for expense and income) */}
+        {/* Category */}
         {currentType !== 'transfer' && (
           <div className="space-y-1.5">
-            <Label htmlFor="tx-category">Category</Label>
-            <Select
-              id="tx-category"
-              {...register('category_id')}
-              className="bg-slate-900/80"
-            >
-              <option value="">Select Category...</option>
+            <Label htmlFor="tx-category">Kategori</Label>
+            <Select id="tx-category" {...register('category_id')}>
+              <option value="">Pilih Kategori...</option>
               {categories.map((c) => (
                 <option key={c.id} value={c.id}>
                   {c.name}
@@ -196,22 +218,20 @@ export function TransactionForm({ open, onClose, transaction }: TransactionFormP
               ))}
             </Select>
             {errors.category_id && (
-              <p className="text-xs text-red-400">{errors.category_id.message}</p>
+              <p className="text-xs font-medium text-rose-600 dark:text-rose-400">
+                {errors.category_id.message}
+              </p>
             )}
           </div>
         )}
 
         {/* Wallets */}
         {currentType === 'transfer' ? (
-          <div className="grid grid-cols-2 gap-3">
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
             <div className="space-y-1.5">
-              <Label htmlFor="tx-from-wallet">From Wallet</Label>
-              <Select
-                id="tx-from-wallet"
-                {...register('wallet_id')}
-                className="bg-slate-900/80"
-              >
-                <option value="">Select...</option>
+              <Label htmlFor="tx-from-wallet">Dari Dompet</Label>
+              <Select id="tx-from-wallet" {...register('wallet_id')}>
+                <option value="">Pilih...</option>
                 {activeWallets.map((w) => (
                   <option key={w.id} value={w.id}>
                     {w.name}
@@ -220,13 +240,9 @@ export function TransactionForm({ open, onClose, transaction }: TransactionFormP
               </Select>
             </div>
             <div className="space-y-1.5">
-              <Label htmlFor="tx-to-wallet">To Wallet</Label>
-              <Select
-                id="tx-to-wallet"
-                {...register('to_wallet_id')}
-                className="bg-slate-900/80"
-              >
-                <option value="">Select...</option>
+              <Label htmlFor="tx-to-wallet">Ke Dompet</Label>
+              <Select id="tx-to-wallet" {...register('to_wallet_id')}>
+                <option value="">Pilih...</option>
                 {activeWallets.map((w) => (
                   <option key={w.id} value={w.id}>
                     {w.name}
@@ -237,63 +253,49 @@ export function TransactionForm({ open, onClose, transaction }: TransactionFormP
           </div>
         ) : (
           <div className="space-y-1.5">
-            <Label htmlFor="tx-wallet">Wallet</Label>
-            <Select
-              id="tx-wallet"
-              {...register('wallet_id')}
-              className="bg-slate-900/80"
-            >
-              <option value="">Select Wallet...</option>
+            <Label htmlFor="tx-wallet">Dompet</Label>
+            <Select id="tx-wallet" {...register('wallet_id')}>
+              <option value="">Pilih Dompet...</option>
               {activeWallets.map((w) => (
                 <option key={w.id} value={w.id}>
-                  {w.name} ({w.type})
+                  {w.name} ({w.type === 'cash' ? 'Tunai' : w.type === 'bank' ? 'Bank' : 'E-Wallet'})
                 </option>
               ))}
             </Select>
-            {errors.wallet_id && (
-              <p className="text-xs text-red-400">{errors.wallet_id.message}</p>
-            )}
           </div>
         )}
-        {errors.to_wallet_id && (
-          <p className="text-xs text-red-400">{errors.to_wallet_id.message}</p>
+        {(errors.wallet_id || errors.to_wallet_id) && (
+          <p className="text-xs font-medium text-rose-600 dark:text-rose-400">
+            {errors.wallet_id?.message || errors.to_wallet_id?.message}
+          </p>
         )}
 
         {/* Date */}
         <div className="space-y-1.5">
-          <Label htmlFor="tx-date">Date</Label>
-          <Input
-            id="tx-date"
-            type="date"
-            {...register('occurred_on')}
-            className="bg-slate-900/80"
-          />
+          <Label htmlFor="tx-date">Tanggal</Label>
+          <Input id="tx-date" type="date" {...register('occurred_on')} />
           {errors.occurred_on && (
-            <p className="text-xs text-red-400">{errors.occurred_on.message}</p>
+            <p className="text-xs font-medium text-rose-600 dark:text-rose-400">
+              {errors.occurred_on.message}
+            </p>
           )}
         </div>
 
         {/* Note */}
         <div className="space-y-1.5">
-          <Label htmlFor="tx-note">Note (optional)</Label>
-          <Input
-            id="tx-note"
-            placeholder="Transaction note..."
-            {...register('note')}
-          />
+          <Label htmlFor="tx-note">Catatan (opsional)</Label>
+          <Input id="tx-note" placeholder="Keterangan transaksi..." {...register('note')} />
         </div>
 
-        {/* Buttons */}
         <div className="flex justify-end gap-2 pt-2">
           <Button type="button" variant="ghost" onClick={onClose}>
-            Cancel
+            Batal
           </Button>
           <Button
             type="submit"
             disabled={isSubmitting || createTx.isPending || updateTx.isPending}
-            className="bg-emerald-400 hover:bg-emerald-300 text-slate-950 font-semibold"
           >
-            {transaction ? 'Save' : 'Add'}
+            {transaction ? 'Simpan Perubahan' : 'Simpan Transaksi'}
           </Button>
         </div>
       </form>

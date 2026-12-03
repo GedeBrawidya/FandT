@@ -3,8 +3,9 @@ import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query'
 import { getEvents, createEvent, deleteEvent } from '@/features/calendar/api/events'
 import { useTasks } from '@/features/tasks/hooks/use-tasks'
 import { useBills } from '@/features/finance/hooks/use-bills'
-import type { Event } from '@/types/database'
-import { format } from 'date-fns'
+import { format, getDaysInMonth } from 'date-fns'
+import { toast } from '@/components/ui/use-toast'
+import { getFriendlyErrorMessage } from '@/lib/errors'
 
 export interface UnifiedCalendarItem {
   id: string
@@ -18,21 +19,55 @@ export interface UnifiedCalendarItem {
   rawItem: any
 }
 
-export function useCalendar() {
+export function useCalendar(displayMonth: Date = new Date()) {
   const qc = useQueryClient()
-  const { data: events = [] } = useQuery({ queryKey: ['events'], queryFn: getEvents })
-  const { data: tasks = [] } = useTasks()
-  const { data: bills = [] } = useBills()
+  const eventsQuery = useQuery({ queryKey: ['events'], queryFn: getEvents })
+  const tasksQuery = useTasks()
+  const billsQuery = useBills()
+
+  const events = eventsQuery.data ?? []
+  const tasks = tasksQuery.data ?? []
+  const bills = billsQuery.data ?? []
 
   const createEventMutation = useMutation({
     mutationFn: createEvent,
-    onSuccess: () => qc.invalidateQueries({ queryKey: ['events'] }),
+    onSuccess: () => {
+      qc.invalidateQueries({ queryKey: ['events'] })
+      toast({
+        title: 'Acara ditambahkan',
+        description: 'Agenda baru berhasil dijadwalkan di kalender.',
+        variant: 'success',
+      })
+    },
+    onError: (err) => {
+      toast({
+        title: 'Gagal menambahkan acara',
+        description: getFriendlyErrorMessage(err),
+        variant: 'destructive',
+      })
+    },
   })
 
   const deleteEventMutation = useMutation({
     mutationFn: deleteEvent,
-    onSuccess: () => qc.invalidateQueries({ queryKey: ['events'] }),
+    onSuccess: () => {
+      qc.invalidateQueries({ queryKey: ['events'] })
+      toast({
+        title: 'Acara dihapus',
+        variant: 'default',
+      })
+    },
+    onError: (err) => {
+      toast({
+        title: 'Gagal menghapus acara',
+        description: getFriendlyErrorMessage(err),
+        variant: 'destructive',
+      })
+    },
   })
+
+  const activeYearMonth = format(displayMonth, 'yyyy-MM')
+  const daysInActiveMonth = getDaysInMonth(displayMonth)
 
   const unifiedItems = useMemo<UnifiedCalendarItem[]>(() => {
     const list: UnifiedCalendarItem[] = []
@@ -41,6 +76,7 @@ export function useCalendar() {
     for (const task of tasks) {
       if (!task.due_at) continue
       const d = new Date(task.due_at)
+      if (Number.isNaN(d.getTime())) continue
       list.push({
         id: `task-${task.id}`,
         type: 'task',
@@ -53,25 +89,38 @@ export function useCalendar() {
       })
     }
 
-    // 2. Bills due dates (this month)
-    const currentYearMonth = format(new Date(), 'yyyy-MM')
+    // 2. Active recurring bills mapped safely to the viewed month
     for (const bill of bills) {
-      if (!bill.is_active || !bill.due_day) continue
-      const dayStr = String(bill.due_day).padStart(2, '0')
-      list.push({
-        id: `bill-${bill.id}`,
-        type: 'bill',
-        title: `Bill: ${bill.name}`,
-        date: `${currentYearMonth}-${dayStr}`,
-        color: '#f59e0b',
-        amount: bill.amount,
-        rawItem: bill,
-      })
+      if (!bill.is_active) continue
+      if (bill.recurrence === 'none' && bill.due_date) {
+        list.push({
+          id: `bill-${bill.id}`,
+          type: 'bill',
+          title: `Tagihan: ${bill.name}`,
+          date: bill.due_date,
+          color: '#f59e0b',
+          amount: bill.amount,
+          rawItem: bill,
+        })
+      } else if (bill.due_day) {
+        const clampedDay = Math.min(bill.due_day, daysInActiveMonth)
+        const dayStr = String(clampedDay).padStart(2, '0')
+        list.push({
+          id: `bill-${bill.id}-${activeYearMonth}`,
+          type: 'bill',
+          title: `Tagihan: ${bill.name}`,
+          date: `${activeYearMonth}-${dayStr}`,
+          color: '#f59e0b',
+          amount: bill.amount,
+          rawItem: bill,
+        })
+      }
     }
 
     // 3. Manual events
     for (const ev of events) {
       const d = new Date(ev.starts_at)
+      if (Number.isNaN(d.getTime())) continue
       list.push({
         id: `event-${ev.id}`,
         type: 'event',
@@ -84,10 +133,11 @@ export function useCalendar() {
     }
 
     return list.sort((a, b) => a.date.localeCompare(b.date))
-  }, [tasks, bills, events])
+  }, [tasks, bills, events, activeYearMonth, daysInActiveMonth])
 
   return {
     items: unifiedItems,
+    isLoading: eventsQuery.isLoading || tasksQuery.isLoading || billsQuery.isLoading,
     createEvent: createEventMutation,
     deleteEvent: deleteEventMutation,
   }

@@ -11,11 +11,11 @@ import type { Wallet } from '@/types/database'
 import { confirmDialog } from '@/components/ui/confirm-dialog'
 
 const walletSchema = z.object({
-  name: z.string().min(1, 'Wallet name is required').max(50, 'Name is too long'),
+  name: z.string().trim().min(1, 'Nama dompet wajib diisi').max(50, 'Nama maksimal 50 karakter'),
   type: z.enum(['cash', 'bank', 'ewallet'], {
-    required_error: 'Select wallet type',
+    required_error: 'Pilih jenis dompet',
   }),
-  initial_balance: z.coerce.number().min(0, 'Initial balance cannot be negative'),
+  initial_balance: z.coerce.number().min(0, 'Saldo awal tidak boleh negatif'),
 })
 
 type WalletFormData = z.infer<typeof walletSchema>
@@ -49,11 +49,13 @@ export function WalletForm({ open, onClose, wallet }: WalletFormProps) {
   const selectedType = watch('type')
 
   useEffect(() => {
+    if (!open) return
     if (wallet) {
       reset({
         name: wallet.name,
         type: wallet.type,
-        initial_balance: wallet.balance ?? wallet.initial_balance ?? 0,
+        // Always edit initial_balance so existing transactions aren't double-counted
+        initial_balance: wallet.initial_balance ?? 0,
       })
     } else {
       reset({
@@ -68,36 +70,36 @@ export function WalletForm({ open, onClose, wallet }: WalletFormProps) {
     try {
       if (wallet) {
         const ok = await confirmDialog({
-          title: 'Save Wallet',
-          description: `Save updates to wallet "${values.name}"?`,
-          confirmText: 'Save',
+          title: 'Simpan Perubahan Dompet',
+          description: `Simpan pembaruan untuk dompet "${values.name}"?`,
+          confirmText: 'Simpan',
           variant: 'default',
         })
         if (!ok) return
         await updateWalletMutation.mutateAsync({
           id: wallet.id,
           data: {
-            name: values.name,
+            name: values.name.trim(),
             type: values.type,
             initial_balance: Number(values.initial_balance) || 0,
           },
         })
       } else {
         await createWalletMutation.mutateAsync({
-          name: values.name,
+          name: values.name.trim(),
           type: values.type,
           initial_balance: Number(values.initial_balance) || 0,
           is_archived: false,
         })
       }
       onClose()
-    } catch (err) {
-      console.error('Failed to save wallet:', err)
+    } catch {
+      // handled by hook toast
     }
   }
 
   const types = [
-    { id: 'cash', label: 'Cash', icon: '💵' },
+    { id: 'cash', label: 'Tunai', icon: '💵' },
     { id: 'bank', label: 'Bank', icon: '🏦' },
     { id: 'ewallet', label: 'E-Wallet', icon: '📱' },
   ] as const
@@ -105,26 +107,26 @@ export function WalletForm({ open, onClose, wallet }: WalletFormProps) {
   return (
     <Dialog open={open} onClose={onClose}>
       <DialogHeader>
-        <DialogTitle>{wallet ? 'Edit Wallet' : 'Add New Wallet'}</DialogTitle>
+        <DialogTitle>{wallet ? 'Ubah Dompet' : 'Tambah Dompet Baru'}</DialogTitle>
       </DialogHeader>
 
       <form onSubmit={handleSubmit(onSubmit)} className="space-y-4">
-        {/* Name */}
         <div className="space-y-1.5">
-          <Label htmlFor="wallet-name">Wallet Name</Label>
+          <Label htmlFor="wallet-name">Nama Dompet</Label>
           <Input
             id="wallet-name"
-            placeholder="e.g., Main Wallet, BCA, GoPay"
+            placeholder="Contoh: Kas Harian, Rekening BCA, GoPay"
             {...register('name')}
           />
           {errors.name && (
-            <p className="text-xs text-red-400">{errors.name.message}</p>
+            <p className="text-xs font-medium text-rose-600 dark:text-rose-400">
+              {errors.name.message}
+            </p>
           )}
         </div>
 
-        {/* Type Selection */}
         <div className="space-y-1.5">
-          <Label>Wallet Type</Label>
+          <Label>Jenis Dompet</Label>
           <div className="grid grid-cols-3 gap-2">
             {types.map((t) => (
               <button
@@ -143,37 +145,34 @@ export function WalletForm({ open, onClose, wallet }: WalletFormProps) {
             ))}
           </div>
           {errors.type && (
-            <p className="text-xs text-red-400">{errors.type.message}</p>
+            <p className="text-xs font-medium text-rose-600 dark:text-rose-400">
+              {errors.type.message}
+            </p>
           )}
         </div>
 
-        {/* Initial Balance */}
         <div className="space-y-1.5">
-          <Label htmlFor="initial-balance">
-            {wallet ? 'Current Balance (Rp)' : 'Initial Balance (Rp)'}
-          </Label>
-          <Input
-            id="initial-balance"
-            type="number"
-            placeholder="0"
-            {...register('initial_balance')}
-          />
+          <Label htmlFor="initial-balance">Saldo Awal (Rp)</Label>
+          <Input id="initial-balance" type="number" min={0} placeholder="0" {...register('initial_balance')} />
+          <p className="text-[11px] text-stone-500 dark:text-stone-400">
+            Saldo saat ini dihitung otomatis dari Saldo Awal ditambah riwayat transaksi.
+          </p>
           {errors.initial_balance && (
-            <p className="text-xs text-red-400">{errors.initial_balance.message}</p>
+            <p className="text-xs font-medium text-rose-600 dark:text-rose-400">
+              {errors.initial_balance.message}
+            </p>
           )}
         </div>
 
-        {/* Actions */}
         <div className="flex justify-end gap-2 pt-2">
           <Button type="button" variant="ghost" onClick={onClose}>
-            Cancel
+            Batal
           </Button>
           <Button
             type="submit"
             disabled={isSubmitting || createWalletMutation.isPending || updateWalletMutation.isPending}
-            className="lisso-btn-black font-semibold"
           >
-            {wallet ? 'Save Changes' : 'Add Wallet'}
+            {wallet ? 'Simpan Perubahan' : 'Tambah Dompet'}
           </Button>
         </div>
       </form>

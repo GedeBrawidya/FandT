@@ -33,12 +33,12 @@ export function TaskListView({ tasks, onEditTask }: TaskListViewProps) {
 
   if (tasks.length === 0) {
     return (
-      <div className="lisso-card p-12 text-center space-y-2">
+      <div className="lisso-card p-10 text-center space-y-2">
         <p className="text-base font-bold text-stone-900 dark:text-stone-100">
-          No matching tasks found
+          Tidak ada tugas yang cocok
         </p>
-        <p className="text-xs text-stone-400">
-          Create a new task to start organizing your day.
+        <p className="text-xs text-stone-500 dark:text-stone-400">
+          Buat tugas baru atau ubah filter untuk melihat daftar tugasmu.
         </p>
       </div>
     )
@@ -46,12 +46,12 @@ export function TaskListView({ tasks, onEditTask }: TaskListViewProps) {
 
   return (
     <div className="space-y-8">
-      {renderSection('Today & Overdue', groups.todayAndOverdue, 'text-rose-600 dark:text-rose-400')}
-      {renderSection('Tomorrow', groups.tomorrow, 'text-amber-600 dark:text-amber-400')}
-      {renderSection('This Week', groups.thisWeek)}
-      {renderSection('Later', groups.later)}
-      {renderSection('No Deadline', groups.noDeadline)}
-      {renderSection('Completed Tasks', groups.completed, 'text-emerald-600 dark:text-emerald-400')}
+      {renderSection('Hari Ini & Terlewat', groups.todayAndOverdue, 'text-rose-600 dark:text-rose-400')}
+      {renderSection('Besok', groups.tomorrow, 'text-amber-600 dark:text-amber-400')}
+      {renderSection('Minggu Ini', groups.thisWeek)}
+      {renderSection('Mendatang', groups.later)}
+      {renderSection('Tanpa Tenggat', groups.noDeadline)}
+      {renderSection('Tugas Selesai', groups.completed, 'text-emerald-600 dark:text-emerald-400')}
     </div>
   )
 }

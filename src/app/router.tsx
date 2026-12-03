@@ -2,18 +2,17 @@ import { lazy, Suspense } from 'react'
 import { createBrowserRouter, Navigate, Outlet } from 'react-router-dom'
 import { AuthProvider } from '@/app/auth'
 import { AppShell } from '@/app/shell'
+import { Toaster } from '@/components/ui/toast'
+import { GlobalConfirmDialog } from '@/components/ui/confirm-dialog'
 import { Loader2 } from 'lucide-react'
 
-// Eagerly loaded (small, always needed)
 import { LoginPage } from '@/features/auth/login-page'
 
-// Helper for resilient lazy loading with chunk retry on version update
 function lazyWithRetry<T extends React.ComponentType<any>>(
-  factory: () => Promise<{ default: T }>
+  factory: () => Promise<{ default: T }>,
 ) {
   return lazy(() =>
     factory().catch((error) => {
-      // If a dynamic import chunk fails to load (e.g. after a redeployment), reload once
       const storageKey = 'fandt_chunk_reload'
       const hasReloaded = sessionStorage.getItem(storageKey)
       if (!hasReloaded) {
@@ -21,46 +20,45 @@ function lazyWithRetry<T extends React.ComponentType<any>>(
         window.location.reload()
       }
       throw error
-    })
+    }),
   )
 }
 
-// Lazy-loaded feature pages with automatic chunk reload retry
 const DashboardPage = lazyWithRetry(() =>
-  import('@/features/dashboard/dashboard-page').then((m) => ({ default: m.DashboardPage }))
+  import('@/features/dashboard/dashboard-page').then((m) => ({ default: m.DashboardPage })),
 )
 const FinancePage = lazyWithRetry(() =>
-  import('@/features/finance/finance-page').then((m) => ({ default: m.FinancePage }))
+  import('@/features/finance/finance-page').then((m) => ({ default: m.FinancePage })),
 )
 const TransactionsPage = lazyWithRetry(() =>
-  import('@/features/finance/transactions-page').then((m) => ({ default: m.TransactionsPage }))
+  import('@/features/finance/transactions-page').then((m) => ({ default: m.TransactionsPage })),
 )
 const BillsPage = lazyWithRetry(() =>
-  import('@/features/finance/bills-page').then((m) => ({ default: m.BillsPage }))
+  import('@/features/finance/bills-page').then((m) => ({ default: m.BillsPage })),
 )
 const WalletsPage = lazyWithRetry(() =>
-  import('@/features/finance/wallets-page').then((m) => ({ default: m.WalletsPage }))
+  import('@/features/finance/wallets-page').then((m) => ({ default: m.WalletsPage })),
 )
 const FinanceSettingsPage = lazyWithRetry(() =>
-  import('@/features/finance/finance-settings-page').then((m) => ({ default: m.FinanceSettingsPage }))
+  import('@/features/finance/finance-settings-page').then((m) => ({ default: m.FinanceSettingsPage })),
 )
 const TasksPage = lazyWithRetry(() =>
-  import('@/features/tasks/tasks-page').then((m) => ({ default: m.TasksPage }))
+  import('@/features/tasks/tasks-page').then((m) => ({ default: m.TasksPage })),
 )
 const ProductivityPage = lazyWithRetry(() =>
-  import('@/features/productivity/productivity-page').then((m) => ({ default: m.ProductivityPage }))
+  import('@/features/productivity/productivity-page').then((m) => ({ default: m.ProductivityPage })),
 )
 const TaskDetailPage = lazyWithRetry(() =>
-  import('@/features/tasks/task-detail-page').then((m) => ({ default: m.TaskDetailPage }))
+  import('@/features/tasks/task-detail-page').then((m) => ({ default: m.TaskDetailPage })),
 )
 const CalendarPage = lazyWithRetry(() =>
-  import('@/features/calendar/calendar-page').then((m) => ({ default: m.CalendarPage }))
+  import('@/features/calendar/calendar-page').then((m) => ({ default: m.CalendarPage })),
 )
 const WishlistPage = lazyWithRetry(() =>
-  import('@/features/wishlist/wishlist-page').then((m) => ({ default: m.WishlistPage }))
+  import('@/features/wishlist/wishlist-page').then((m) => ({ default: m.WishlistPage })),
 )
 const SettingsPage = lazyWithRetry(() =>
-  import('@/features/settings/settings-page').then((m) => ({ default: m.SettingsPage }))
+  import('@/features/settings/settings-page').then((m) => ({ default: m.SettingsPage })),
 )
 
 function PageFallback() {
@@ -73,18 +71,21 @@ function PageFallback() {
 
 function PageErrorBoundary() {
   return (
-    <div className="flex min-h-[50vh] items-center justify-center p-4">
+    <div className="flex min-h-[60vh] items-center justify-center p-4">
       <div className="lisso-card p-6 max-w-sm w-full text-center space-y-3">
-        <p className="text-sm font-bold text-stone-900 dark:text-stone-100">Failed to load page</p>
-        <p className="text-xs text-stone-500 dark:text-stone-400">Application was updated. Please refresh.</p>
+        <p className="text-sm font-bold text-stone-900 dark:text-stone-100">Halaman gagal dimuat</p>
+        <p className="text-xs text-stone-500 dark:text-stone-400">
+          Terjadi pembaruan aplikasi atau gangguan jaringan. Silakan muat ulang halaman.
+        </p>
         <button
+          type="button"
           onClick={() => {
             sessionStorage.removeItem('fandt_chunk_reload')
             window.location.reload()
           }}
-          className="lisso-btn-black text-xs w-full py-2"
+          className="lisso-btn-black text-xs w-full py-2.5"
         >
-          Muat Ulang
+          Muat Ulang Halaman
         </button>
       </div>
     </div>
@@ -100,6 +101,8 @@ export const router = createBrowserRouter([
     element: (
       <AuthProvider>
         <Outlet />
+        <Toaster />
+        <GlobalConfirmDialog />
       </AuthProvider>
     ),
     errorElement: <PageErrorBoundary />,
@@ -125,6 +128,7 @@ export const router = createBrowserRouter([
           { path: 'calendar', element: withSuspense(<CalendarPage />) },
           { path: 'wishlist', element: withSuspense(<WishlistPage />) },
           { path: 'settings', element: withSuspense(<SettingsPage />) },
+          { path: '*', element: <Navigate to="/" replace /> },
         ],
       },
       { path: '*', element: <Navigate to="/" replace /> },

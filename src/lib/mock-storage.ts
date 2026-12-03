@@ -1,10 +1,26 @@
 // =============================================================
-// src/lib/mock-storage.ts  –  Full Local Storage Data Sync for Demo Mode
+// src/lib/mock-storage.ts  –  Full Local Storage Data Sync for Demo Mode ONLY
 // =============================================================
 
-import type { Task, Subtask, WishlistItem, BudgetPeriod, DailyAllowance, Wallet, Bill, Transaction, Category, WalletBalance, Event } from '@/types/database'
+import type {
+  Task,
+  Subtask,
+  WishlistItem,
+  WishlistContribution,
+  BudgetPeriod,
+  DailyAllowance,
+  Wallet,
+  Bill,
+  BillPayment,
+  Transaction,
+  Category,
+  WalletBalance,
+  Event,
+} from '@/types/database'
 import { format, startOfMonth, endOfMonth, differenceInCalendarDays } from 'date-fns'
 import { sortByDeadline } from '@/features/tasks/utils/task-groups'
+import { getWalletBalance } from '@/features/finance/utils/allowance'
+import { getJakartaDateStr } from '@/lib/format'
 
 export interface NoteDoc {
   id: string
@@ -20,23 +36,31 @@ export interface NoteDoc {
 interface AppDataState {
   period: BudgetPeriod & { daily_cap: number }
   wallets: Wallet[]
-  walletBalances: { wallet_id: string; wallet_name: string; balance: number }[]
   categories: Category[]
   transactions: Transaction[]
   bills: Bill[]
+  billPayments: BillPayment[]
   tasks: Task[]
-  wishlist: (WishlistItem & { contributions: { id: string; item_id: string; amount: number; contributed_on: string }[] })[]
+  wishlist: (WishlistItem & { contributions: WishlistContribution[] })[]
   notes: NoteDoc[]
   events: Event[]
 }
 
 const STORAGE_KEY = 'ruang_app_data_v2'
 
+function parseLocalDateOnly(dateStr: string): Date {
+  const [y, m, d] = dateStr.split('-').map(Number)
+  if (!y || !m || !d) return new Date()
+  return new Date(y, m - 1, d)
+}
+
 function getInitialState(): AppDataState {
   const today = new Date()
   const now = today.toISOString()
+  const todayStr = getJakartaDateStr(today)
   const startMonthStr = format(startOfMonth(today), 'yyyy-MM-dd')
   const endMonthStr = format(endOfMonth(today), 'yyyy-MM-dd')
+
   return {
     period: {
       id: 'demo-period-1',
@@ -45,7 +69,7 @@ function getInitialState(): AppDataState {
       end_date: endMonthStr,
       savings_target: 500000,
       daily_cap: 50000,
-      note: `Active period ${format(today, 'MMMM yyyy')}`,
+      note: `Periode aktif ${format(today, 'MMMM yyyy')}`,
       created_at: now,
       updated_at: now,
     },
@@ -54,27 +78,26 @@ function getInitialState(): AppDataState {
       { id: 'w-bca', user_id: '00000000-0000-0000-0000-000000000001', name: 'Rekening BCA', type: 'bank', initial_balance: 2000000, is_archived: false, created_at: now, updated_at: now },
       { id: 'w-gopay', user_id: '00000000-0000-0000-0000-000000000001', name: 'GoPay / OVO', type: 'ewallet', initial_balance: 500000, is_archived: false, created_at: now, updated_at: now },
     ],
-    walletBalances: [
-      { wallet_id: 'w-kas', wallet_name: 'Kas Fisik', balance: 1500000 },
-      { wallet_id: 'w-bca', wallet_name: 'Rekening BCA', balance: 2000000 },
-      { wallet_id: 'w-gopay', wallet_name: 'GoPay / OVO', balance: 500000 },
-    ],
     categories: [
       { id: 'cat-makan', user_id: '00000000-0000-0000-0000-000000000001', kind: 'expense', name: 'Makan & Minum', color: '#f97316', icon: 'utensils', sort_order: 1, is_archived: false, created_at: now, updated_at: now },
       { id: 'cat-transport', user_id: '00000000-0000-0000-0000-000000000001', kind: 'expense', name: 'Transportasi', color: '#3b82f6', icon: 'bus', sort_order: 2, is_archived: false, created_at: now, updated_at: now },
       { id: 'cat-belanja', user_id: '00000000-0000-0000-0000-000000000001', kind: 'expense', name: 'Belanja Kebutuhan', color: '#10b981', icon: 'shopping-bag', sort_order: 3, is_archived: false, created_at: now, updated_at: now },
       { id: 'cat-hiburan', user_id: '00000000-0000-0000-0000-000000000001', kind: 'expense', name: 'Hiburan', color: '#ec4899', icon: 'film', sort_order: 4, is_archived: false, created_at: now, updated_at: now },
+      { id: 'cat-gaji', user_id: '00000000-0000-0000-0000-000000000001', kind: 'income', name: 'Gaji', color: '#22c55e', icon: 'banknote', sort_order: 1, is_archived: false, created_at: now, updated_at: now },
+      { id: 'cat-freelance', user_id: '00000000-0000-0000-0000-000000000001', kind: 'income', name: 'Freelance', color: '#f59e0b', icon: 'laptop', sort_order: 2, is_archived: false, created_at: now, updated_at: now },
+      { id: 'cat-income-other', user_id: '00000000-0000-0000-0000-000000000001', kind: 'income', name: 'Lainnya', color: '#6b7280', icon: 'circle-dot', sort_order: 3, is_archived: false, created_at: now, updated_at: now },
       { id: 'cat-task-pribadi', user_id: '00000000-0000-0000-0000-000000000001', kind: 'task', name: 'Pribadi', color: '#ec4899', icon: 'user', sort_order: 1, is_archived: false, created_at: now, updated_at: now },
       { id: 'cat-task-kerja', user_id: '00000000-0000-0000-0000-000000000001', kind: 'task', name: 'Pekerjaan', color: '#3b82f6', icon: 'briefcase', sort_order: 2, is_archived: false, created_at: now, updated_at: now },
     ],
     transactions: [
-      { id: 'tx-1', user_id: '00000000-0000-0000-0000-000000000001', type: 'expense', amount: 35000, wallet_id: 'w-kas', to_wallet_id: null, category_id: 'cat-makan', bill_id: null, occurred_on: new Date().toISOString().split('T')[0], note: 'Makan Siang Nasi Padang', deleted_at: null, created_at: now, updated_at: now },
-      { id: 'tx-2', user_id: '00000000-0000-0000-0000-000000000001', type: 'expense', amount: 18000, wallet_id: 'w-kas', to_wallet_id: null, category_id: 'cat-transport', bill_id: null, occurred_on: new Date().toISOString().split('T')[0], note: 'KRL & Ojek', deleted_at: null, created_at: now, updated_at: now },
+      { id: 'tx-1', user_id: '00000000-0000-0000-0000-000000000001', type: 'expense', amount: 35000, wallet_id: 'w-kas', to_wallet_id: null, category_id: 'cat-makan', bill_id: null, occurred_on: todayStr, note: 'Makan Siang Nasi Padang', deleted_at: null, created_at: now, updated_at: now },
+      { id: 'tx-2', user_id: '00000000-0000-0000-0000-000000000001', type: 'expense', amount: 18000, wallet_id: 'w-kas', to_wallet_id: null, category_id: 'cat-transport', bill_id: null, occurred_on: todayStr, note: 'KRL & Ojek', deleted_at: null, created_at: now, updated_at: now },
     ],
     bills: [
-      { id: 'bill-1', user_id: '00000000-0000-0000-0000-000000000001', name: 'Tagihan WiFi & Internet', amount: 350000, due_day: 25, due_date: '2026-11-25', recurrence: 'monthly', category_id: 'cat-belanja', is_active: true, created_at: now, updated_at: now },
-      { id: 'bill-2', user_id: '00000000-0000-0000-0000-000000000001', name: 'Listrik PLN Pasca', amount: 200000, due_day: 28, due_date: '2026-11-28', recurrence: 'monthly', category_id: 'cat-belanja', is_active: true, created_at: now, updated_at: now },
+      { id: 'bill-1', user_id: '00000000-0000-0000-0000-000000000001', name: 'Tagihan WiFi & Internet', amount: 350000, due_day: 25, due_date: null, recurrence: 'monthly', category_id: 'cat-belanja', is_active: true, created_at: now, updated_at: now },
+      { id: 'bill-2', user_id: '00000000-0000-0000-0000-000000000001', name: 'Listrik PLN Pasca', amount: 200000, due_day: 28, due_date: null, recurrence: 'monthly', category_id: 'cat-belanja', is_active: true, created_at: now, updated_at: now },
     ],
+    billPayments: [],
     tasks: [
       {
         id: 'task-1',
@@ -85,7 +108,7 @@ function getInitialState(): AppDataState {
         category_id: 'cat-task-pribadi',
         priority: 'high',
         status: 'todo',
-        due_at: new Date(Date.now() + 3600000 * 3).toISOString(), // today
+        due_at: new Date(Date.now() + 3600000 * 3).toISOString(),
         all_day: false,
         completed_at: null,
         recurrence_rule: null,
@@ -108,7 +131,7 @@ function getInitialState(): AppDataState {
         category_id: 'cat-task-kerja',
         priority: 'med',
         status: 'doing',
-        due_at: new Date(Date.now() + 86400000).toISOString(), // tomorrow
+        due_at: new Date(Date.now() + 86400000).toISOString(),
         all_day: true,
         completed_at: null,
         recurrence_rule: null,
@@ -119,7 +142,7 @@ function getInitialState(): AppDataState {
         updated_at: now,
         subtasks: [
           { id: 'st-3', task_id: 'task-2', title: 'Kanban To Do, Doing, Done', is_done: true, sort_order: 0, created_at: now, updated_at: now },
-          { id: 'st-4', task_id: 'task-2', title: 'Notion Keep Notes card', is_done: false, sort_order: 1, created_at: now, updated_at: now },
+          { id: 'st-4', task_id: 'task-2', title: 'Kartu Catatan', is_done: false, sort_order: 1, created_at: now, updated_at: now },
         ],
       },
       {
@@ -157,7 +180,7 @@ function getInitialState(): AppDataState {
         achieved_at: null,
         created_at: now,
         updated_at: now,
-        contributions: [{ id: 'c1', item_id: 'wish-1', amount: 8100000, contributed_on: '2026-11-20' }],
+        contributions: [{ id: 'c1', item_id: 'wish-1', amount: 8100000, contributed_on: todayStr, created_at: now, updated_at: now }],
       },
       {
         id: 'wish-2',
@@ -168,41 +191,31 @@ function getInitialState(): AppDataState {
         url: null,
         priority: 4,
         status: 'menabung',
-        note: 'Fokus coding tanpa distraksi.',
+        note: 'Fokus kerja tanpa distraksi.',
         achieved_at: null,
         created_at: now,
         updated_at: now,
-        contributions: [{ id: 'c2', item_id: 'wish-2', amount: 3500000, contributed_on: '2026-11-15' }],
+        contributions: [{ id: 'c2', item_id: 'wish-2', amount: 3500000, contributed_on: todayStr, created_at: now, updated_at: now }],
       },
     ],
     notes: [
       {
         id: 'note-1',
-        title: 'UTS Pemrograman Lanjut',
-        content: `Entitas Sistem:\n1. tabel user\n2. tabel pesawat\n3. tabel jadwal\n4. tabel tarif\n5. tabel karyawan\n6. tabel pembayaran\n7. tabel data\n\nCatatan Penting:\n- Pastikan relasi foreign key cascade delete sudah diuji.\n- Endpoint auth JWT menggunakan middleware verifikasi.`,
+        title: 'Catatan Kuliah & Arsitektur',
+        content: `Daftar Topik Penting:\n1. Normalisasi database & foreign key cascade\n2. Autentikasi JWT dan Row Level Security\n3. Optimasi query index`,
         cover_url: 'https://images.unsplash.com/photo-1517694712202-14dd9538aa97?w=1000&auto=format&fit=crop&q=80',
         icon: '📝',
-        tag: 'Kuliah',
+        tag: 'Study',
         created_at: now,
         updated_at: now,
       },
       {
         id: 'note-2',
-        title: 'Itinerary Liburan Akhir Tahun di Bali',
-        content: `Hari 1:\n- Check-in hotel Seminyak\n- Sunset chill di Pantai Batu Bolong Canggu\n- Dinner seafood di Jimbaran\n\nHari 2:\n- Snorkeling Nusa Penida (Manta Point)\n- Kelingking Beach photoshoot\n- Kembali ke Sanur jam 17:00\n\nBudget Est: Rp 4.500.000 / orang`,
+        title: 'Itinerary Liburan Akhir Tahun',
+        content: `Hari 1:\n- Check-in hotel\n- Sunset di pantai\n\nHari 2:\n- Eksplor kuliner lokal\n- Kembali sore`,
         cover_url: 'https://images.unsplash.com/photo-1537996194471-e657df975ab4?w=1000&auto=format&fit=crop&q=80',
         icon: '✈️',
         tag: 'Itinerary',
-        created_at: now,
-        updated_at: now,
-      },
-      {
-        id: 'note-3',
-        title: 'Rencana Nabung & Upgrade Setup Kerja',
-        content: `Target Kuartal 1 2027:\n1. MacBook Pro M4 (Target Rp 28.9jt)\n2. Ergonomic Chair Sihoo Doro C300\n3. Monitor 4K 27 inch Dell UltraSharp\n\nAturan: Baru boleh beli setelah tabungan melebihi 5x harga barang (safety net)!`,
-        cover_url: 'https://images.unsplash.com/photo-1593642632823-8f785ba67e45?w=1000&auto=format&fit=crop&q=80',
-        icon: '💻',
-        tag: 'Rencana',
         created_at: now,
         updated_at: now,
       },
@@ -211,10 +224,10 @@ function getInitialState(): AppDataState {
       {
         id: 'event-demo-1',
         user_id: '00000000-0000-0000-0000-000000000001',
-        title: 'Meeting Koordinasi Tim Proyek',
-        description: 'Bahas integrasi API dan review sprint',
-        starts_at: new Date(Date.now() + 86400000).toISOString().split('T')[0] + 'T10:00:00.000Z',
-        ends_at: new Date(Date.now() + 86400000).toISOString().split('T')[0] + 'T11:30:00.000Z',
+        title: 'Meeting Koordinasi Tim',
+        description: 'Review sprint dan sinkronisasi agenda',
+        starts_at: new Date(Date.now() + 86400000).toISOString(),
+        ends_at: new Date(Date.now() + 86400000 + 3600000).toISOString(),
         all_day: false,
         google_event_id: null,
         created_at: now,
@@ -223,10 +236,10 @@ function getInitialState(): AppDataState {
       {
         id: 'event-demo-2',
         user_id: '00000000-0000-0000-0000-000000000001',
-        title: 'Evaluasi Portofolio Tabungan',
-        description: 'Cek alokasi jatah harian dan wishlist 5x',
-        starts_at: new Date().toISOString().split('T')[0] + 'T15:00:00.000Z',
-        ends_at: new Date().toISOString().split('T')[0] + 'T16:00:00.000Z',
+        title: 'Evaluasi Tabungan Bulanan',
+        description: 'Cek alokasi jatah harian dan wishlist',
+        starts_at: new Date().toISOString(),
+        ends_at: new Date(Date.now() + 3600000).toISOString(),
         all_day: false,
         google_event_id: null,
         created_at: now,
@@ -246,23 +259,14 @@ export function loadAppState(): AppDataState {
   }
   try {
     const parsed = JSON.parse(raw) as AppDataState
-    // Sanitize note-3 cover url if dark image was stored
-    if (parsed.notes) {
-      for (const n of parsed.notes) {
-        if (n.id === 'note-3' && (!n.cover_url || n.cover_url.includes('1527443224154'))) {
-          n.cover_url = 'https://images.unsplash.com/photo-1593642632823-8f785ba67e45?w=1000&auto=format&fit=crop&q=80'
-        }
-      }
-    }
-    if (!parsed.events) {
-      parsed.events = getInitialState().events
-    }
-    // Migrate legacy hardcoded period dates to active month
-    if (parsed.period && (parsed.period.start_date === '2026-11-25' || parsed.period.end_date === '2026-12-24')) {
-      const today = new Date()
-      parsed.period.start_date = format(startOfMonth(today), 'yyyy-MM-dd')
-      parsed.period.end_date = format(endOfMonth(today), 'yyyy-MM-dd')
-      parsed.period.note = `Active period ${format(today, 'MMMM yyyy')}`
+    const defaults = getInitialState()
+    if (!parsed.billPayments) parsed.billPayments = []
+    if (!parsed.events) parsed.events = defaults.events
+    if (!parsed.categories?.some((c) => c.kind === 'income')) {
+      parsed.categories = [
+        ...(parsed.categories ?? []),
+        ...defaults.categories.filter((c) => c.kind === 'income'),
+      ]
       saveAppState(parsed)
     }
     return parsed
@@ -281,24 +285,22 @@ export function saveAppState(state: AppDataState): void {
 // ─── Budget & Allowance ──────────────────────────────────────
 export function getMockDailyAllowance(date: Date = new Date()): DailyAllowance {
   const state = loadAppState()
-  const todayStr = date.toISOString().split('T')[0]
+  const todayStr = getJakartaDateStr(date)
 
-  const totalSaldo = state.walletBalances.reduce((sum, w) => sum + w.balance, 0)
+  const activeBalances = getMockWalletBalances()
+  const totalSaldo = activeBalances.reduce((sum, w) => sum + w.balance, 0)
   const savingsTarget = state.period.savings_target
   const unpaidBills = state.bills.filter((b) => b.is_active).reduce((sum, b) => sum + b.amount, 0)
 
-  // Calculate real-time days remaining (inclusive of today)
-  const endDate = new Date(state.period.end_date)
+  const endDate = parseLocalDateOnly(state.period.end_date)
   const todayStart = new Date(date.getFullYear(), date.getMonth(), date.getDate())
   const endPeriod = new Date(endDate.getFullYear(), endDate.getMonth(), endDate.getDate())
   const diffDays = differenceInCalendarDays(endPeriod, todayStart)
   const sisaHari = Math.max(1, diffDays + 1)
 
-  // Formula Jatah Harian
   const budgetVariabel = Math.max(0, totalSaldo - savingsTarget - unpaidBills)
   const jatahHarian = Math.max(0, Math.floor(budgetVariabel / sisaHari))
 
-  // Today's variable expenses
   const terpakaiHariIni = state.transactions
     .filter((t) => t.type === 'expense' && t.occurred_on === todayStr && !t.deleted_at && !t.bill_id)
     .reduce((sum, t) => sum + t.amount, 0)
@@ -314,13 +316,42 @@ export function getMockDailyAllowance(date: Date = new Date()): DailyAllowance {
     total_saldo: totalSaldo,
     sisa_budget: budgetVariabel,
     sisa_hari: sisaHari,
+    savings_target: savingsTarget,
     is_safe: sisaHariIni >= 0,
     is_over_budget: sisaHariIni < 0,
+    is_savings_at_risk: budgetVariabel <= 0,
   }
 }
 
 export function getMockPeriod(): BudgetPeriod & { daily_cap: number } {
+  return loadAppState().period
+}
+
+export function updateMockPeriodStartDay(periodStartDay: number): BudgetPeriod & { daily_cap: number } {
   const state = loadAppState()
+  const now = new Date()
+  const [year, month, day] = getJakartaDateStr(now).split('-').map(Number)
+  let startYear = year
+  let startMonth = month
+  if (day < periodStartDay) {
+    startMonth -= 1
+    if (startMonth === 0) {
+      startMonth = 12
+      startYear -= 1
+    }
+  }
+  const startDate = `${startYear}-${String(startMonth).padStart(2, '0')}-${String(periodStartDay).padStart(2, '0')}`
+  let endMonth = startMonth + 1
+  let endYear = startYear
+  if (endMonth > 12) {
+    endMonth = 1
+    endYear += 1
+  }
+  const endDateObj = new Date(endYear, endMonth - 1, periodStartDay - 1)
+  state.period.start_date = startDate
+  state.period.end_date = format(endDateObj, 'yyyy-MM-dd')
+  state.period.updated_at = new Date().toISOString()
+  saveAppState(state)
   return state.period
 }
 
@@ -340,42 +371,52 @@ export function updateMockDailyCap(amount: number): void {
 
 // ─── Wallets ────────────────────────────────────────────────
 export function getMockWallets(): Wallet[] {
-  const state = loadAppState()
-  return state.wallets
+  return loadAppState().wallets.filter((w) => !w.is_archived)
 }
 
 export function getMockWalletBalances(): WalletBalance[] {
   const state = loadAppState()
-  return state.walletBalances.map((wb) => {
-    const wallet = state.wallets.find((w) => w.id === wb.wallet_id)
-    return {
-      wallet_id: wb.wallet_id,
-      name: wallet?.name ?? wb.wallet_name,
-      type: wallet?.type ?? 'cash',
-      balance: wb.balance,
-    }
-  })
+  return state.wallets
+    .filter((w) => !w.is_archived)
+    .map((wallet) => ({
+      wallet_id: wallet.id,
+      name: wallet.name,
+      type: wallet.type,
+      balance: getWalletBalance(wallet, state.transactions),
+    }))
 }
 
-export function saveMockWallet(data: Partial<Wallet> & { name: string; type: Wallet['type']; initial_balance: number }): Wallet {
+export function saveMockWallet(
+  data: Partial<Wallet> & { name: string; type: Wallet['type']; initial_balance: number },
+): Wallet {
   const state = loadAppState()
   const now = new Date().toISOString()
   const index = state.wallets.findIndex((wallet) => wallet.id === data.id)
-  const targetBalance = Number(data.initial_balance) || 0
+  const nextInitial = Number(data.initial_balance) || 0
+
   if (index >= 0) {
     const previous = state.wallets[index]
-    state.wallets[index] = { ...previous, ...data, initial_balance: targetBalance, updated_at: now }
-    const balance = state.walletBalances.find((item) => item.wallet_id === previous.id)
-    if (balance) {
-      balance.balance = targetBalance
-      balance.wallet_name = data.name || previous.name
+    state.wallets[index] = {
+      ...previous,
+      ...data,
+      initial_balance: nextInitial,
+      updated_at: now,
     }
     saveAppState(state)
     return state.wallets[index]
   }
-  const wallet: Wallet = { id: `wallet-${Date.now()}`, user_id: '00000000-0000-0000-0000-000000000001', name: data.name, type: data.type, initial_balance: targetBalance, is_archived: data.is_archived ?? false, created_at: now, updated_at: now }
+
+  const wallet: Wallet = {
+    id: `wallet-${Date.now()}`,
+    user_id: '00000000-0000-0000-0000-000000000001',
+    name: data.name,
+    type: data.type,
+    initial_balance: nextInitial,
+    is_archived: data.is_archived ?? false,
+    created_at: now,
+    updated_at: now,
+  }
   state.wallets.push(wallet)
-  state.walletBalances.push({ wallet_id: wallet.id, wallet_name: wallet.name, balance: targetBalance })
   saveAppState(state)
   return wallet
 }
@@ -383,18 +424,24 @@ export function saveMockWallet(data: Partial<Wallet> & { name: string; type: Wal
 export function archiveMockWallet(id: string): void {
   const state = loadAppState()
   const wallet = state.wallets.find((item) => item.id === id)
-  if (wallet) { wallet.is_archived = true; wallet.updated_at = new Date().toISOString(); saveAppState(state) }
+  if (wallet) {
+    wallet.is_archived = true
+    wallet.updated_at = new Date().toISOString()
+    saveAppState(state)
+  }
 }
 
 export const isUuid = (id: string): boolean =>
   /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(id)
 
+// ─── Categories ─────────────────────────────────────────────
 export function getMockCategories(kind?: 'expense' | 'income' | 'task'): Category[] {
-  const state = loadAppState()
-  return state.categories.filter((c) => !c.is_archived && (!kind || c.kind === kind))
+  return loadAppState().categories.filter((c) => !c.is_archived && (!kind || c.kind === kind))
 }
 
-export function saveMockCategory(data: Partial<Category> & { name: string; kind: Category['kind']; color: string; icon: string }): Category {
+export function saveMockCategory(
+  data: Partial<Category> & { name: string; kind: Category['kind']; color: string; icon: string },
+): Category {
   const state = loadAppState()
   const now = new Date().toISOString()
   const index = state.categories.findIndex((c) => c.id === data.id)
@@ -431,44 +478,73 @@ export function archiveMockCategory(id: string): void {
 }
 
 // ─── Transactions ───────────────────────────────────────────
-export function getMockTransactions(): Transaction[] {
+export function getMockTransactions(filters?: {
+  start?: Date
+  end?: Date
+  type?: string
+  walletId?: string
+  categoryId?: string
+  limit?: number
+}): Transaction[] {
   const state = loadAppState()
-  return state.transactions
-    .filter((tx) => !tx.deleted_at)
-    .map((tx) => ({
-      ...tx,
-      category: state.categories.find((c) => c.id === tx.category_id) || null,
-      wallet: state.wallets.find((w) => w.id === tx.wallet_id) || null,
-    }))
+  let list = state.transactions.filter((tx) => !tx.deleted_at)
+
+  if (filters?.start) {
+    const startStr = format(filters.start, 'yyyy-MM-dd')
+    list = list.filter((tx) => tx.occurred_on >= startStr)
+  }
+  if (filters?.end) {
+    const endStr = format(filters.end, 'yyyy-MM-dd')
+    list = list.filter((tx) => tx.occurred_on <= endStr)
+  }
+  if (filters?.type) {
+    list = list.filter((tx) => tx.type === filters.type)
+  }
+  if (filters?.walletId) {
+    list = list.filter((tx) => tx.wallet_id === filters.walletId || tx.to_wallet_id === filters.walletId)
+  }
+  if (filters?.categoryId) {
+    list = list.filter((tx) => tx.category_id === filters.categoryId)
+  }
+
+  list = [...list].sort((a, b) => {
+    const dateDiff = b.occurred_on.localeCompare(a.occurred_on)
+    if (dateDiff !== 0) return dateDiff
+    return b.created_at.localeCompare(a.created_at)
+  })
+
+  if (filters?.limit) {
+    list = list.slice(0, filters.limit)
+  }
+
+  return list.map((tx) => ({
+    ...tx,
+    category: state.categories.find((c) => c.id === tx.category_id) || null,
+    wallet: state.wallets.find((w) => w.id === tx.wallet_id) || null,
+    to_wallet: state.wallets.find((w) => w.id === tx.to_wallet_id) || null,
+  }))
 }
 
-export function addMockTransaction(tx: Omit<Transaction, 'id' | 'created_at' | 'updated_at' | 'user_id' | 'deleted_at'>): Transaction {
+export function addMockTransaction(
+  tx: Omit<Transaction, 'id' | 'created_at' | 'updated_at' | 'user_id' | 'deleted_at'>,
+): Transaction {
   const state = loadAppState()
   const now = new Date().toISOString()
   const newTx: Transaction = {
     ...tx,
-    id: `tx-${Date.now()}`,
+    id: `tx-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`,
     user_id: '00000000-0000-0000-0000-000000000001',
     deleted_at: null,
     created_at: now,
     updated_at: now,
   }
-
-  // Update wallet balances
-  if (tx.wallet_id) {
-    const wb = state.walletBalances.find((w) => w.wallet_id === tx.wallet_id)
-    if (wb) {
-      if (tx.type === 'expense') wb.balance = Math.max(0, wb.balance - tx.amount)
-      if (tx.type === 'income') wb.balance += tx.amount
-    }
-  }
-
   state.transactions.unshift(newTx)
   saveAppState(state)
   return {
     ...newTx,
     category: state.categories.find((c) => c.id === newTx.category_id) || null,
     wallet: state.wallets.find((w) => w.id === newTx.wallet_id) || null,
+    to_wallet: state.wallets.find((w) => w.id === newTx.to_wallet_id) || null,
   }
 }
 
@@ -479,22 +555,10 @@ export function updateMockTransaction(id: string, input: Partial<Transaction>): 
   if (index === -1) {
     throw new Error('Transaksi tidak ditemukan')
   }
-  const oldTx = state.transactions[index]
   const updatedTx: Transaction = {
-    ...oldTx,
+    ...state.transactions[index],
     ...input,
     updated_at: now,
-  }
-  // Adjust balance if amount or wallet changed
-  if (oldTx.wallet_id && oldTx.amount !== updatedTx.amount) {
-    const wb = state.walletBalances.find((w) => w.wallet_id === oldTx.wallet_id)
-    if (wb) {
-      if (oldTx.type === 'expense') {
-        wb.balance += oldTx.amount - updatedTx.amount
-      } else if (oldTx.type === 'income') {
-        wb.balance += updatedTx.amount - oldTx.amount
-      }
-    }
   }
   state.transactions[index] = updatedTx
   saveAppState(state)
@@ -502,23 +566,15 @@ export function updateMockTransaction(id: string, input: Partial<Transaction>): 
     ...updatedTx,
     category: state.categories.find((c) => c.id === updatedTx.category_id) || null,
     wallet: state.wallets.find((w) => w.id === updatedTx.wallet_id) || null,
+    to_wallet: state.wallets.find((w) => w.id === updatedTx.to_wallet_id) || null,
   }
 }
 
 export function deleteMockTransaction(id: string): void {
   const state = loadAppState()
-  const now = new Date().toISOString()
   const tx = state.transactions.find((t) => t.id === id)
   if (tx) {
-    tx.deleted_at = now
-    // Revert balance on delete
-    if (tx.wallet_id) {
-      const wb = state.walletBalances.find((w) => w.wallet_id === tx.wallet_id)
-      if (wb) {
-        if (tx.type === 'expense') wb.balance += tx.amount
-        if (tx.type === 'income') wb.balance = Math.max(0, wb.balance - tx.amount)
-      }
-    }
+    tx.deleted_at = new Date().toISOString()
     saveAppState(state)
   }
 }
@@ -528,29 +584,108 @@ export function undoDeleteMockTransaction(id: string): void {
   const tx = state.transactions.find((t) => t.id === id)
   if (tx) {
     tx.deleted_at = null
-    // Re-apply balance
-    if (tx.wallet_id) {
-      const wb = state.walletBalances.find((w) => w.wallet_id === tx.wallet_id)
-      if (wb) {
-        if (tx.type === 'expense') wb.balance = Math.max(0, wb.balance - tx.amount)
-        if (tx.type === 'income') wb.balance += tx.amount
-      }
-    }
     saveAppState(state)
   }
+}
+
+// ─── Bills ──────────────────────────────────────────────────
+export function getMockBills(): Bill[] {
+  const state = loadAppState()
+  return (state.bills ?? []).map((bill) => ({
+    ...bill,
+    category: state.categories.find((c) => c.id === bill.category_id) || null,
+  }))
+}
+
+export function saveMockBill(data: Partial<Bill> & { name: string; amount: number }): Bill {
+  const state = loadAppState()
+  const now = new Date().toISOString()
+  const idx = state.bills.findIndex((b) => b.id === data.id)
+  if (idx >= 0) {
+    state.bills[idx] = { ...state.bills[idx], ...data, updated_at: now }
+    saveAppState(state)
+    return state.bills[idx]
+  }
+  const bill: Bill = {
+    id: `bill-${Date.now()}`,
+    user_id: '00000000-0000-0000-0000-000000000001',
+    name: data.name,
+    amount: data.amount,
+    due_day: data.due_day ?? 1,
+    due_date: data.due_date ?? null,
+    recurrence: data.recurrence ?? 'monthly',
+    category_id: data.category_id ?? null,
+    is_active: data.is_active ?? true,
+    created_at: now,
+    updated_at: now,
+  }
+  state.bills.push(bill)
+  saveAppState(state)
+  return bill
+}
+
+export function deleteMockBill(id: string): void {
+  const state = loadAppState()
+  state.bills = state.bills.filter((b) => b.id !== id)
+  state.billPayments = (state.billPayments ?? []).filter((p) => p.bill_id !== id)
+  saveAppState(state)
+}
+
+export function getMockBillPayments(periodStart: string): BillPayment[] {
+  const state = loadAppState()
+  return (state.billPayments ?? []).filter((p) => p.period_start === periodStart)
+}
+
+export function payMockBill(payload: {
+  billId: string
+  walletId: string
+  amount: number
+  periodStart: string
+}): { transaction: Transaction; payment: BillPayment } {
+  const state = loadAppState()
+  const bill = state.bills.find((b) => b.id === payload.billId)
+  const now = new Date().toISOString()
+
+  const tx = addMockTransaction({
+    type: 'expense',
+    amount: payload.amount,
+    wallet_id: payload.walletId,
+    to_wallet_id: null,
+    category_id: bill?.category_id ?? null,
+    bill_id: payload.billId,
+    occurred_on: getJakartaDateStr(new Date()),
+    note: bill ? `Pembayaran tagihan: ${bill.name}` : 'Pembayaran tagihan rutin',
+  })
+
+  const latestState = loadAppState()
+  const payment: BillPayment = {
+    id: `bp-${Date.now()}`,
+    bill_id: payload.billId,
+    period_start: payload.periodStart,
+    transaction_id: tx.id,
+    paid_at: now,
+    created_at: now,
+    updated_at: now,
+  }
+  if (!latestState.billPayments) latestState.billPayments = []
+  latestState.billPayments.push(payment)
+  saveAppState(latestState)
+  return { transaction: tx, payment }
 }
 
 // ─── Tasks ──────────────────────────────────────────────────
 export function getMockTasks(): Task[] {
   const state = loadAppState()
-  const list = state.tasks.filter((t) => !t.deleted_at).map((t) => ({
-    ...t,
-    category: state.categories.find((c) => c.id === t.category_id) || null,
-  }))
+  const list = state.tasks
+    .filter((t) => !t.deleted_at)
+    .map((t) => ({
+      ...t,
+      category: state.categories.find((c) => c.id === t.category_id) || null,
+    }))
   return sortByDeadline(list)
 }
 
-export function saveMockTask(taskData: Partial<Task> & { title: string }): Task {
+export function saveMockTask(taskData: Partial<Task> & { title?: string }): Task {
   const state = loadAppState()
   const now = new Date().toISOString()
   const existingIdx = state.tasks.findIndex((t) => t.id === taskData.id)
@@ -560,42 +695,31 @@ export function saveMockTask(taskData: Partial<Task> & { title: string }): Task 
     state.tasks[existingIdx] = updated
     saveAppState(state)
     return updated
-  } else {
-    const newTask: Task = {
-      id: `task-${Date.now()}`,
-      user_id: '00000000-0000-0000-0000-000000000001',
-      title: taskData.title,
-      notes: taskData.notes ?? null,
-      type: 'task',
-      category_id: taskData.category_id ?? null,
-      priority: taskData.priority ?? 'med',
-      status: taskData.status ?? 'todo',
-      due_at: taskData.due_at ?? null,
-      all_day: taskData.all_day ?? true,
-      completed_at: taskData.status === 'done' ? now : null,
-      recurrence_rule: null,
-      google_event_id: null,
-      sort_order: state.tasks.length + 1,
-      deleted_at: null,
-      created_at: now,
-      updated_at: now,
-      subtasks: taskData.subtasks ?? [],
-    }
-    state.tasks.unshift(newTask)
-    saveAppState(state)
-    return newTask
   }
-}
 
-export function updateMockTaskStatus(taskId: string, status: 'todo' | 'doing' | 'done'): Task | null {
-  const state = loadAppState()
-  const task = state.tasks.find((t) => t.id === taskId)
-  if (!task) return null
-  task.status = status
-  task.completed_at = status === 'done' ? new Date().toISOString() : null
-  task.updated_at = new Date().toISOString()
+  const newTask: Task = {
+    id: `task-${Date.now()}`,
+    user_id: '00000000-0000-0000-0000-000000000001',
+    title: taskData.title || 'Tugas Baru',
+    notes: taskData.notes ?? null,
+    type: 'task',
+    category_id: taskData.category_id ?? null,
+    priority: taskData.priority ?? 'med',
+    status: taskData.status ?? 'todo',
+    due_at: taskData.due_at ?? null,
+    all_day: taskData.all_day ?? true,
+    completed_at: taskData.status === 'done' ? now : null,
+    recurrence_rule: null,
+    google_event_id: null,
+    sort_order: state.tasks.length + 1,
+    deleted_at: null,
+    created_at: now,
+    updated_at: now,
+    subtasks: taskData.subtasks ?? [],
+  }
+  state.tasks.unshift(newTask)
   saveAppState(state)
-  return task
+  return newTask
 }
 
 export function deleteMockTask(taskId: string): void {
@@ -609,7 +733,15 @@ export function saveMockSubtask(taskId: string, title: string): Subtask {
   const task = state.tasks.find((item) => item.id === taskId)
   if (!task) throw new Error('Tugas tidak ditemukan')
   const now = new Date().toISOString()
-  const subtask: Subtask = { id: `st-${Date.now()}`, task_id: taskId, title, is_done: false, sort_order: task.subtasks?.length ?? 0, created_at: now, updated_at: now }
+  const subtask: Subtask = {
+    id: `st-${Date.now()}`,
+    task_id: taskId,
+    title,
+    is_done: false,
+    sort_order: task.subtasks?.length ?? 0,
+    created_at: now,
+    updated_at: now,
+  }
   task.subtasks = [...(task.subtasks ?? []), subtask]
   task.updated_at = now
   saveAppState(state)
@@ -632,14 +764,15 @@ export function setMockSubtaskDone(id: string, isDone: boolean): Subtask {
 
 export function deleteMockSubtask(id: string): void {
   const state = loadAppState()
-  for (const task of state.tasks) task.subtasks = task.subtasks?.filter((item) => item.id !== id) ?? []
+  for (const task of state.tasks) {
+    task.subtasks = task.subtasks?.filter((item) => item.id !== id) ?? []
+  }
   saveAppState(state)
 }
 
-// ─── Notes (Notion / Google Keep Docs) ──────────────────────
+// ─── Notes ──────────────────────────────────────────────────
 export function getMockNotes(): NoteDoc[] {
-  const state = loadAppState()
-  return state.notes || []
+  return loadAppState().notes || []
 }
 
 export function saveMockNote(data: Partial<NoteDoc> & { title: string; content: string }): NoteDoc {
@@ -656,22 +789,21 @@ export function saveMockNote(data: Partial<NoteDoc> & { title: string; content: 
     state.notes[existingIdx] = updated
     saveAppState(state)
     return updated
-  } else {
-    const newNote: NoteDoc = {
-      id: `note-${Date.now()}`,
-      title: data.title,
-      content: data.content,
-      cover_url: data.cover_url ?? null,
-      icon: data.icon ?? '📝',
-      tag: data.tag ?? 'Catatan',
-      created_at: now,
-      updated_at: now,
-    }
-    if (!state.notes) state.notes = []
-    state.notes.unshift(newNote)
-    saveAppState(state)
-    return newNote
   }
+  const newNote: NoteDoc = {
+    id: `note-${Date.now()}`,
+    title: data.title,
+    content: data.content,
+    cover_url: data.cover_url ?? null,
+    icon: data.icon ?? '📝',
+    tag: data.tag ?? 'Notes',
+    created_at: now,
+    updated_at: now,
+  }
+  if (!state.notes) state.notes = []
+  state.notes.unshift(newNote)
+  saveAppState(state)
+  return newNote
 }
 
 export function deleteMockNote(noteId: string): void {
@@ -682,26 +814,39 @@ export function deleteMockNote(noteId: string): void {
 
 // ─── Wishlist ───────────────────────────────────────────────
 export function getMockWishlist() {
-  const state = loadAppState()
-  return state.wishlist || []
+  return loadAppState().wishlist || []
 }
 
-export function addMockWishlistContribution(itemId: string, amount: number) {
+export function addMockWishlistContribution(itemId: string, amount: number): WishlistContribution {
   const state = loadAppState()
   const item = state.wishlist.find((w) => w.id === itemId)
-  if (item) {
-    if (!item.contributions) item.contributions = []
-    item.contributions.push({
-      id: `c-${Date.now()}`,
-      item_id: itemId,
-      amount,
-      contributed_on: new Date().toISOString().split('T')[0],
-    })
-    saveAppState(state)
+  if (!item) throw new Error('Item wishlist tidak ditemukan')
+  const now = new Date().toISOString()
+  if (!item.contributions) item.contributions = []
+  const contribution: WishlistContribution = {
+    id: `c-${Date.now()}`,
+    item_id: itemId,
+    amount,
+    contributed_on: getJakartaDateStr(new Date()),
+    created_at: now,
+    updated_at: now,
   }
+  item.contributions.push(contribution)
+  const totalSaved = item.contributions.reduce((sum, c) => sum + (c.amount || 0), 0)
+  if (totalSaved >= item.target_price) {
+    item.status = 'tercapai'
+    item.achieved_at = now
+  } else if (item.status === 'impian') {
+    item.status = 'menabung'
+  }
+  item.updated_at = now
+  saveAppState(state)
+  return contribution
 }
 
-export function saveMockWishlistItem(data: Partial<WishlistItem> & { name: string; target_price: number }): WishlistItem {
+export function saveMockWishlistItem(
+  data: Partial<WishlistItem> & { name: string; target_price: number },
+): WishlistItem {
   const state = loadAppState()
   const now = new Date().toISOString()
   const index = state.wishlist.findIndex((item) => item.id === data.id)
@@ -710,7 +855,7 @@ export function saveMockWishlistItem(data: Partial<WishlistItem> & { name: strin
     saveAppState(state)
     return state.wishlist[index]
   }
-  const item: WishlistItem & { contributions: { id: string; item_id: string; amount: number; contributed_on: string }[] } = {
+  const item: WishlistItem & { contributions: WishlistContribution[] } = {
     id: `wish-${Date.now()}`,
     user_id: '00000000-0000-0000-0000-000000000001',
     name: data.name,
@@ -718,7 +863,7 @@ export function saveMockWishlistItem(data: Partial<WishlistItem> & { name: strin
     target_price: data.target_price,
     url: data.url ?? null,
     priority: data.priority ?? 3,
-    status: data.status ?? 'impian',
+    status: data.status ?? 'menabung',
     note: data.note ?? null,
     achieved_at: data.achieved_at ?? null,
     created_at: now,
@@ -736,14 +881,13 @@ export function deleteMockWishlistItem(id: string): void {
   saveAppState(state)
 }
 
-// ─── Events (Calendar Agenda) ──────────────────────────────
+// ─── Events ─────────────────────────────────────────────────
 export function getMockEvents(): Event[] {
-  const state = loadAppState()
-  return state.events || []
+  return loadAppState().events || []
 }
 
 export function saveMockEvent(
-  data: Omit<Event, 'id' | 'created_at' | 'updated_at' | 'user_id'>
+  data: Omit<Event, 'id' | 'created_at' | 'updated_at' | 'user_id'>,
 ): Event {
   const state = loadAppState()
   const now = new Date().toISOString()

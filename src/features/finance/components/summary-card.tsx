@@ -12,14 +12,27 @@ interface StatItemProps {
   color?: string
 }
 
+function parseDateOnlyLocal(value: string): Date {
+  const [y, m, d] = value.split('-').map(Number)
+  if (!y || !m || !d) return endOfMonth(new Date())
+  return new Date(y, m - 1, d)
+}
+
 function StatItem({ label, value, sub, color }: StatItemProps) {
   return (
-    <div className="flex flex-col gap-1 p-3.5 rounded-2xl bg-stone-50 dark:bg-stone-800/40">
-      <span className="text-xs font-medium text-stone-500 dark:text-stone-400">{label}</span>
-      <span className={`text-base sm:text-lg font-extrabold tracking-tight ${color ?? 'text-stone-900 dark:text-stone-100'}`}>
+    <div className="flex flex-col gap-1 p-3 sm:p-3.5 rounded-2xl bg-stone-50 dark:bg-stone-800/40 min-w-0">
+      <span className="text-[11px] sm:text-xs font-medium text-stone-500 dark:text-stone-400 truncate">
+        {label}
+      </span>
+      <span
+        className={`text-sm sm:text-lg font-extrabold tracking-tight tabular-nums truncate ${
+          color ?? 'text-stone-900 dark:text-stone-100'
+        }`}
+        title={value}
+      >
         {value}
       </span>
-      {sub && <span className="text-[11px] text-stone-400">{sub}</span>}
+      {sub && <span className="text-[10.5px] sm:text-[11px] text-stone-500 dark:text-stone-400 truncate">{sub}</span>}
     </div>
   )
 }
@@ -33,9 +46,9 @@ export function SummaryCard({ date = new Date() }: { date?: Date }) {
 
   if (isLoading) {
     return (
-      <Card className="p-6 flex flex-col gap-4">
+      <Card className="p-5 sm:p-6 flex flex-col gap-4">
         <Skeleton className="h-4 w-28" />
-        <div className="grid grid-cols-2 gap-4">
+        <div className="grid grid-cols-2 gap-3">
           <Skeleton className="h-16 w-full rounded-2xl" />
           <Skeleton className="h-16 w-full rounded-2xl" />
           <Skeleton className="h-16 w-full rounded-2xl" />
@@ -45,43 +58,48 @@ export function SummaryCard({ date = new Date() }: { date?: Date }) {
     )
   }
 
-  // Calculate sum of all wallet balances
   const totalBalance = (walletBalances ?? []).reduce((acc, w) => acc + (w.balance ?? 0), 0)
   const sisaBudget = allowance?.sisa_budget ?? 0
   const savingsTarget = period?.savings_target ?? allowance?.savings_target ?? 0
-  const sisaHari = allowance?.sisa_hari ?? Math.max(1, differenceInCalendarDays(new Date(period?.end_date ?? endOfMonth(new Date())), new Date()) + 1)
+  const fallbackEnd = period?.end_date ? parseDateOnlyLocal(period.end_date) : endOfMonth(new Date())
+  const sisaHari =
+    allowance?.sisa_hari ?? Math.max(1, differenceInCalendarDays(fallbackEnd, new Date()) + 1)
 
   return (
-    <Card className="p-6 flex flex-col gap-4">
-      <div className="flex items-center justify-between">
+    <Card className="p-5 sm:p-6 flex flex-col gap-4">
+      <div className="flex flex-wrap items-center justify-between gap-2">
         <span className="text-xs font-bold uppercase tracking-wider text-stone-500 dark:text-stone-400">
-          Financial Summary
+          Ringkasan Keuangan
         </span>
-        <span className="lisso-pill-neutral">Active Period</span>
+        <span className="lisso-pill-neutral">{period ? 'Periode Aktif' : 'Belum Diatur'}</span>
       </div>
-      <div className="grid grid-cols-2 gap-3.5">
+      <div className="grid grid-cols-2 gap-2.5 sm:gap-3.5">
         <StatItem
-          label="Total Balance"
+          label="Total Saldo"
           value={formatRupiah(totalBalance)}
-          sub="All wallets & accounts"
+          sub="Semua dompet aktif"
           color="text-stone-900 dark:text-stone-100"
         />
         <StatItem
-          label="Remaining Budget"
+          label="Sisa Budget"
           value={formatRupiah(sisaBudget)}
-          sub="Variable budget"
-          color={sisaBudget < 0 ? 'text-rose-600 dark:text-rose-400' : 'text-stone-900 dark:text-stone-100'}
+          sub="Budget variabel"
+          color={
+            sisaBudget < 0
+              ? 'text-rose-600 dark:text-rose-400'
+              : 'text-stone-900 dark:text-stone-100'
+          }
         />
         <StatItem
-          label="Savings Target"
+          label="Target Tabungan"
           value={formatRupiah(savingsTarget)}
-          sub="This period"
+          sub="Periode berjalan"
           color="text-amber-600 dark:text-amber-400"
         />
         <StatItem
-          label="Days Remaining"
-          value={`${sisaHari} Days`}
-          sub="Until period end"
+          label="Sisa Hari"
+          value={`${sisaHari} Hari`}
+          sub="Hingga akhir siklus"
         />
       </div>
     </Card>

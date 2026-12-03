@@ -1,8 +1,7 @@
 // =============================================================
-// src/types/database.ts  –  Ruang Pribadi: hand-written DB types
+// src/types/database.ts  –  FandT: DB & Domain Types
 // =============================================================
 
-// ─── Shared base ─────────────────────────────────────────────
 interface Base {
   id: string
   created_at: string
@@ -12,10 +11,6 @@ interface Base {
 interface UserOwned extends Base {
   user_id: string
 }
-
-// =============================================================
-// ROW TYPES
-// =============================================================
 
 export interface Profile extends UserOwned {
   display_name: string | null
@@ -47,10 +42,9 @@ export interface Transaction extends UserOwned {
   to_wallet_id: string | null
   category_id: string | null
   bill_id: string | null
-  occurred_on: string        // ISO date string "YYYY-MM-DD"
+  occurred_on: string
   note: string | null
-  deleted_at: string | null  // soft-delete
-  // Relations populated by joins
+  deleted_at: string | null
   category?: Category | null
   wallet?: Wallet | null
   to_wallet?: Wallet | null
@@ -60,17 +54,18 @@ export interface Bill extends UserOwned {
   name: string
   amount: number
   due_day: number | null
-  due_date: string | null    // ISO date string
+  due_date: string | null
   recurrence: 'none' | 'monthly'
   category_id: string | null
   is_active: boolean
+  category?: Category | null
 }
 
 export interface BillPayment extends Base {
   bill_id: string
-  period_start: string       // ISO date string
+  period_start: string
   transaction_id: string | null
-  paid_at: string            // ISO timestamptz string
+  paid_at: string
 }
 
 export interface RecurringIncome extends UserOwned {
@@ -79,12 +74,14 @@ export interface RecurringIncome extends UserOwned {
   day_of_month: number
   wallet_id: string | null
   is_active: boolean
+  wallet?: Wallet | null
 }
 
 export interface BudgetPeriod extends UserOwned {
-  start_date: string         // ISO date string
-  end_date: string           // ISO date string
+  start_date: string
+  end_date: string
   savings_target: number
+  daily_cap?: number
   note: string | null
 }
 
@@ -95,20 +92,18 @@ export interface Task extends UserOwned {
   category_id: string | null
   priority: 'low' | 'med' | 'high'
   status: 'todo' | 'doing' | 'done'
-  due_at: string | null      // ISO timestamptz string
+  due_at: string | null
   all_day: boolean
   completed_at: string | null
   recurrence_rule: string | null
   google_event_id: string | null
   sort_order: number
-  deleted_at: string | null  // soft-delete
-  // Relations populated by joins
+  deleted_at: string | null
   category?: Category | null
   subtasks?: Subtask[]
 }
 
 export interface Subtask extends Base {
-  // No user_id – ownership is inherited from parent task
   task_id: string
   title: string
   is_done: boolean
@@ -118,8 +113,8 @@ export interface Subtask extends Base {
 export interface Event extends UserOwned {
   title: string
   description: string | null
-  starts_at: string          // ISO timestamptz string
-  ends_at: string            // ISO timestamptz string
+  starts_at: string
+  ends_at: string
   all_day: boolean
   google_event_id: string | null
 }
@@ -141,21 +136,32 @@ export interface WishlistItem extends UserOwned {
   status: 'impian' | 'menabung' | 'tercapai'
   note: string | null
   achieved_at: string | null
+  contributions?: WishlistContribution[]
 }
 
 export interface WishlistContribution extends Base {
-  // No user_id – ownership is inherited from parent wishlist_item
   item_id: string
   amount: number
-  contributed_on: string     // ISO date string
+  contributed_on: string
+}
+
+export interface Note extends UserOwned {
+  title: string
+  content: string
+  cover_url: string | null
+  icon: string
+  tag: string
 }
 
 // =============================================================
-// INSERT TYPES (omit auto-generated fields; optional fields optional)
+// INSERT TYPES
 // =============================================================
 
-export type ProfileInsert = Omit<Profile, 'id' | 'created_at' | 'updated_at'> & {
+export type ProfileInsert = Omit<Profile, 'id' | 'created_at' | 'updated_at' | 'timezone' | 'period_start_day' | 'theme'> & {
   display_name?: string | null
+  timezone?: string
+  period_start_day?: number
+  theme?: string
 }
 
 export type WalletInsert = Omit<Wallet, 'id' | 'created_at' | 'updated_at'> & {
@@ -170,7 +176,7 @@ export type CategoryInsert = Omit<Category, 'id' | 'created_at' | 'updated_at'> 
   is_archived?: boolean
 }
 
-export type TransactionInsert = Omit<Transaction, 'id' | 'created_at' | 'updated_at'> & {
+export type TransactionInsert = Omit<Transaction, 'id' | 'created_at' | 'updated_at' | 'category' | 'wallet' | 'to_wallet'> & {
   wallet_id?: string | null
   to_wallet_id?: string | null
   category_id?: string | null
@@ -179,7 +185,7 @@ export type TransactionInsert = Omit<Transaction, 'id' | 'created_at' | 'updated
   deleted_at?: string | null
 }
 
-export type BillInsert = Omit<Bill, 'id' | 'created_at' | 'updated_at' | 'due_date' | 'due_day' | 'category_id' | 'recurrence' | 'is_active'> & {
+export type BillInsert = Omit<Bill, 'id' | 'created_at' | 'updated_at' | 'due_date' | 'due_day' | 'category_id' | 'recurrence' | 'is_active' | 'category'> & {
   due_day?: number | null
   due_date?: string | null
   recurrence?: 'none' | 'monthly'
@@ -192,17 +198,18 @@ export type BillPaymentInsert = Omit<BillPayment, 'id' | 'created_at' | 'updated
   paid_at?: string
 }
 
-export type RecurringIncomeInsert = Omit<RecurringIncome, 'id' | 'created_at' | 'updated_at'> & {
+export type RecurringIncomeInsert = Omit<RecurringIncome, 'id' | 'created_at' | 'updated_at' | 'wallet'> & {
   wallet_id?: string | null
   is_active?: boolean
 }
 
 export type BudgetPeriodInsert = Omit<BudgetPeriod, 'id' | 'created_at' | 'updated_at'> & {
   savings_target?: number
+  daily_cap?: number
   note?: string | null
 }
 
-export type TaskInsert = Omit<Task, 'id' | 'created_at' | 'updated_at'> & {
+export type TaskInsert = Omit<Task, 'id' | 'created_at' | 'updated_at' | 'category' | 'subtasks'> & {
   notes?: string | null
   type?: 'task' | 'note'
   category_id?: string | null
@@ -235,7 +242,7 @@ export type GoogleConnectionInsert = Omit<GoogleConnection, 'id' | 'created_at' 
   last_synced_at?: string | null
 }
 
-export type WishlistItemInsert = Omit<WishlistItem, 'id' | 'created_at' | 'updated_at'> & {
+export type WishlistItemInsert = Omit<WishlistItem, 'id' | 'created_at' | 'updated_at' | 'contributions'> & {
   image_path?: string | null
   url?: string | null
   priority?: number
@@ -246,7 +253,6 @@ export type WishlistItemInsert = Omit<WishlistItem, 'id' | 'created_at' | 'updat
 
 export type WishlistContributionInsert = Omit<WishlistContribution, 'id' | 'created_at' | 'updated_at'>
 
-// Aliases for Insert<Entity>
 export type InsertBill = BillInsert
 export type InsertRecurringIncome = RecurringIncomeInsert
 export type InsertWallet = WalletInsert
@@ -257,34 +263,31 @@ export type InsertTransaction = TransactionInsert
 // RPC RETURN TYPES
 // =============================================================
 
-/** Returned by get_daily_allowance() */
 export interface DailyAllowance {
-  budget_variabel:   number  // total variable budget for the period
-  sisa_budget:       number  // remaining variable budget (cumulative)
-  sisa_hari:         number  // days remaining (including today)
-  jatah_harian:      number  // daily allowance = sisa_budget / sisa_hari
-  terpakai_hari_ini: number  // variable expense spent today
-  sisa_hari_ini:     number  // jatah_harian - terpakai_hari_ini
-  savings_target?:   number
-  is_over_budget?:   boolean
+  budget_variabel: number
+  sisa_budget: number
+  sisa_hari: number
+  jatah_harian: number
+  terpakai_hari_ini: number
+  sisa_hari_ini: number
+  savings_target?: number
+  is_over_budget?: boolean
   is_savings_at_risk?: boolean
-  total_saldo?:      number
-  is_safe?:          boolean
+  total_saldo?: number
+  is_safe?: boolean
 }
 
-/** Returned by get_wallet_balances() */
 export interface WalletBalance {
-  id?:        string
+  id?: string
   wallet_id: string
-  name:      string
-  type:      string
-  balance:   number
+  name: string
+  type: Wallet['type'] | string
+  balance: number
 }
 
-/** Returned by get_spending_by_category() */
 export interface SpendingByCategory {
   category_id: string
-  name:        string
-  color:       string
-  total:       number
+  name: string
+  color: string
+  total: number
 }

@@ -1,24 +1,38 @@
 import { useState, useMemo } from 'react'
+import { useNavigate } from 'react-router-dom'
 import { useWishlist } from '@/features/wishlist/hooks/use-wishlist'
 import { WishlistFormDialog } from '@/features/wishlist/components/wishlist-form-dialog'
 import { WishlistDepositDialog } from '@/features/wishlist/components/wishlist-deposit-dialog'
 import { useUpdateSavingsTarget, useBudgetPeriod } from '@/features/finance/hooks/use-allowance'
+import { suggestMonthlySavingsTarget } from '@/features/wishlist/utils/wishlist'
 import { confirmDialog } from '@/components/ui/confirm-dialog'
+import { toast } from '@/components/ui/use-toast'
+import { Skeleton } from '@/components/ui/skeleton'
 import { formatRupiah } from '@/lib/format'
 import type { WishlistItem } from '@/types/database'
 import {
-  Plus,
   LayoutGrid,
   List,
   CheckCircle2,
   ExternalLink,
   Pencil,
   Trash2,
-  Sparkles,
-  TrendingUp,
+  Target,
+  Plus,
 } from 'lucide-react'
 
+function isSafeExternalUrl(raw?: string | null): boolean {
+  if (!raw) return false
+  try {
+    const parsed = new URL(raw)
+    return parsed.protocol === 'http:' || parsed.protocol === 'https:'
+  } catch {
+    return false
+  }
+}
+
 export function WishlistPage() {
+  const navigate = useNavigate()
   const { items, isLoading, deleteItem, updateItem } = useWishlist()
   const { data: period } = useBudgetPeriod()
   const updateSavingsTarget = useUpdateSavingsTarget()
@@ -30,215 +44,230 @@ export function WishlistPage() {
   const [depositItem, setDepositItem] = useState<WishlistItem | null>(null)
   const [targetSetSuccess, setTargetSetSuccess] = useState<string | null>(null)
 
-  // Demo fallback items if empty
-  const displayItems: (WishlistItem & { contributions: any[] })[] = useMemo(() => {
-    return items
-
-    return [
-      {
-        id: 'sample-wish-1',
-        user_id: '00000000-0000-0000-0000-000000000001',
-        name: 'MacBook Pro M4 14" Space Black',
-        image_path: 'https://images.unsplash.com/photo-1517336714731-489689fd1ca8?w=800&auto=format&fit=crop&q=80',
-        target_price: 28999000,
-        url: 'https://apple.com/macbook-pro',
-        priority: 5,
-        status: 'menabung',
-        note: 'Untuk upgrade perangkat development & multitasking harian.',
-        achieved_at: null,
-        created_at: new Date().toISOString(),
-        updated_at: new Date().toISOString(),
-        contributions: [{ id: 'c1', item_id: 'sample-wish-1', amount: 12000000, contributed_on: '2026-11-20' }],
-      },
-      {
-        id: 'sample-wish-2',
-        user_id: '00000000-0000-0000-0000-000000000001',
-        name: 'Sony WH-1000XM5 Noise Cancelling',
-        image_path: 'https://images.unsplash.com/photo-1505740420928-5e560c06d30e?w=800&auto=format&fit=crop&q=80',
-        target_price: 4999000,
-        url: null,
-        priority: 4,
-        status: 'menabung',
-        note: 'Fokus coding tanpa distraksi.',
-        achieved_at: null,
-        created_at: new Date().toISOString(),
-        updated_at: new Date().toISOString(),
-        contributions: [{ id: 'c2', item_id: 'sample-wish-2', amount: 3500000, contributed_on: '2026-11-15' }],
-      },
-      {
-        id: 'sample-wish-3',
-        user_id: '00000000-0000-0000-0000-000000000001',
-        name: 'Mechanical Keyboard Custom QMK',
-        image_path: 'https://images.unsplash.com/photo-1587829741301-dc798b83add3?w=800&auto=format&fit=crop&q=80',
-        target_price: 2400000,
-        url: null,
-        priority: 3,
-        status: 'tercapai',
-        note: 'Gateron Oil King switch dengan keycaps PBT.',
-        achieved_at: new Date().toISOString(),
-        created_at: new Date().toISOString(),
-        updated_at: new Date().toISOString(),
-        contributions: [{ id: 'c3', item_id: 'sample-wish-3', amount: 2400000, contributed_on: '2026-11-01' }],
-      },
-    ]
-  }, [items])
-
   const filteredItems = useMemo(() => {
     if (activeTab === 'achieved') {
-      return displayItems.filter((it) => it.status === 'tercapai')
+      return items.filter((it) => it.status === 'tercapai')
     }
-    return displayItems.filter((it) => it.status !== 'tercapai')
-  }, [displayItems, activeTab])
+    return items.filter((it) => it.status !== 'tercapai')
+  }, [items, activeTab])
 
-  // Set wishlist target as period savings target
   const handleDeleteItem = async (item: WishlistItem) => {
     const ok = await confirmDialog({
-      title: 'Delete Dream Target',
-      description: `Are you sure you want to delete "${item.name}"?`,
-      confirmText: 'Delete Target',
-      cancelText: 'Cancel',
+      title: 'Hapus Target Impian',
+      description: `Yakin ingin menghapus "${item.name}"?`,
+      confirmText: 'Hapus Target',
+      cancelText: 'Batal',
       variant: 'destructive',
     })
-    if (ok) {
+    if (!ok) return
+    try {
       await deleteItem.mutateAsync(item.id)
+    } catch {
+      // handled by hook toast
     }
   }
 
-  const handleSetAsPeriodTarget = async (item: WishlistItem) => {
+  const handleToggleAchieved = async (item: WishlistItem) => {
+    const markDone = item.status !== 'tercapai'
+    try {
+      await updateItem.mutateAsync({
+        id: item.id,
+        data: {
+          status: markDone ? 'tercapai' : 'menabung',
+          achieved_at: markDone ? new Date().toISOString() : null,
+        },
+      })
+    } catch {
+      // handled by hook toast
+    }
+  }
+
+  const handleSetAsPeriodTarget = async (item: WishlistItem, savedAmount: number) => {
     if (!period) {
-      alert('Please set up your budget cycle period first in Settings.')
+      toast({
+        title: 'Periode budget belum diatur',
+        description: 'Aktifkan periode budget terlebih dahulu di Pengaturan Keuangan.',
+        variant: 'warning',
+      })
+      navigate('/finance/settings')
       return
     }
-    // Set 20% of target as monthly savings target or full target
-    const targetContribution = Math.min(item.target_price, Math.round(item.target_price / 3))
-    await updateSavingsTarget.mutateAsync({
-      periodId: period.id,
-      amount: targetContribution,
-    })
-    setTargetSetSuccess(item.id)
-    setTimeout(() => setTargetSetSuccess(null), 3000)
+    const targetContribution = suggestMonthlySavingsTarget(item.target_price, savedAmount, 3)
+    try {
+      await updateSavingsTarget.mutateAsync({
+        periodId: period.id,
+        amount: targetContribution,
+      })
+      setTargetSetSuccess(item.id)
+      setTimeout(() => setTargetSetSuccess(null), 3000)
+    } catch {
+      // handled by hook toast
+    }
   }
 
   return (
-    <div className="space-y-6 pb-20 animate-in fade-in duration-300">
+    <div className="space-y-6 pb-8 animate-in fade-in duration-300">
       {/* Header */}
       <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
         <div>
           <h1 className="text-2xl sm:text-3xl font-extrabold tracking-tight text-stone-900 dark:text-stone-100">
-            Wishlist &amp; Vision Board
+            Wishlist & Vision Board
           </h1>
           <p className="text-xs sm:text-sm text-stone-500 dark:text-stone-400 mt-1">
-            Save your dream goals, track savings, and connect them directly to your daily budget allowance.
+            Simpan target impian, catat progres tabungan, dan hubungkan dengan target bulanan.
           </p>
         </div>
 
-        <div className="flex items-center gap-3 self-start">
-          {/* View toggle */}
+        <div className="flex items-center gap-2.5 self-start flex-wrap">
           <div className="flex items-center p-1 rounded-full bg-stone-200/70 dark:bg-[#141414] border border-transparent dark:border-white/[0.08]">
             <button
+              type="button"
               onClick={() => setViewMode('grid')}
-              className={`p-1.5 sm:px-3 sm:py-1.5 rounded-full text-xs font-bold flex items-center gap-1.5 transition-all ${
+              className={`min-h-[36px] px-3 py-1.5 rounded-full text-xs font-bold flex items-center gap-1.5 transition-all ${
                 viewMode === 'grid'
                   ? 'bg-white dark:bg-[#202020] text-stone-900 dark:text-stone-100 shadow-xs'
                   : 'text-stone-600 dark:text-stone-400'
               }`}
-              title="Vision Board"
+              title="Tampilan Board"
             >
               <LayoutGrid size={15} />
-              <span className="hidden sm:inline">Vision Board</span>
+              <span className="hidden sm:inline">Board</span>
             </button>
             <button
+              type="button"
               onClick={() => setViewMode('list')}
-              className={`p-1.5 sm:px-3 sm:py-1.5 rounded-full text-xs font-bold flex items-center gap-1.5 transition-all ${
+              className={`min-h-[36px] px-3 py-1.5 rounded-full text-xs font-bold flex items-center gap-1.5 transition-all ${
                 viewMode === 'list'
                   ? 'bg-white dark:bg-[#202020] text-stone-900 dark:text-stone-100 shadow-xs'
                   : 'text-stone-600 dark:text-stone-400'
               }`}
-              title="List View"
+              title="Tampilan Daftar"
             >
               <List size={15} />
-              <span className="hidden sm:inline">List</span>
+              <span className="hidden sm:inline">Daftar</span>
             </button>
           </div>
 
           <button
+            type="button"
             onClick={() => {
               setEditingItem(null)
               setFormOpen(true)
             }}
             className="lisso-btn-black text-xs gap-1.5"
           >
-            <span>Add Wishlist Item</span>
+            <Plus size={15} />
+            <span>Tambah Impian</span>
           </button>
         </div>
       </div>
 
       {/* Tabs Filter */}
-      <div className="flex items-center gap-2 border-b border-stone-200/60 dark:border-white/[0.06] pb-3">
+      <div className="flex flex-wrap items-center gap-2 border-b border-stone-200/60 dark:border-white/[0.06] pb-3">
         <button
+          type="button"
           onClick={() => setActiveTab('active')}
-          className={`px-4 py-1.5 rounded-full text-xs font-extrabold transition-all ${
+          className={`min-h-[38px] px-4 py-1.5 rounded-full text-xs font-extrabold transition-all ${
             activeTab === 'active'
               ? 'bg-stone-900 text-white dark:bg-stone-100 dark:text-stone-900'
               : 'text-stone-500 hover:text-stone-900 dark:text-stone-400 dark:hover:text-stone-100'
           }`}
         >
-          Active Savings
+          Sedang Ditabung
         </button>
         <button
+          type="button"
           onClick={() => setActiveTab('achieved')}
-          className={`px-4 py-1.5 rounded-full text-xs font-extrabold transition-all ${
+          className={`min-h-[38px] px-4 py-1.5 rounded-full text-xs font-extrabold transition-all ${
             activeTab === 'achieved'
               ? 'bg-stone-900 text-white dark:bg-stone-100 dark:text-stone-900'
               : 'text-stone-500 hover:text-stone-900 dark:text-stone-400 dark:hover:text-stone-100'
           }`}
         >
-          Achieved Goals (Archive)
+          Tercapai (Arsip)
         </button>
       </div>
 
-      {/* Main Vision Board Grid or List */}
-      {viewMode === 'grid' ? (
+      {/* Loading / Empty / Content */}
+      {isLoading ? (
         <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
+          <Skeleton className="h-80 rounded-[24px]" />
+          <Skeleton className="h-80 rounded-[24px]" />
+          <Skeleton className="h-80 rounded-[24px]" />
+        </div>
+      ) : filteredItems.length === 0 ? (
+        <div className="lisso-card p-10 text-center flex flex-col items-center justify-center gap-3">
+          <div className="h-12 w-12 rounded-2xl bg-stone-100 dark:bg-white/[0.06] flex items-center justify-center text-stone-400">
+            <Target size={22} />
+          </div>
+          <div className="space-y-1">
+            <h3 className="text-base font-extrabold text-stone-900 dark:text-stone-100">
+              {activeTab === 'active'
+                ? 'Belum ada target impian aktif'
+                : 'Belum ada target yang tercapai'}
+            </h3>
+            <p className="text-xs text-stone-500 dark:text-stone-400 max-w-sm mx-auto">
+              {activeTab === 'active'
+                ? 'Tambahkan barang atau tujuan impianmu untuk mulai melacak progres tabungan.'
+                : 'Target yang sudah mencapai 100% atau ditandai selesai akan muncul di sini.'}
+            </p>
+          </div>
+          {activeTab === 'active' && (
+            <button
+              type="button"
+              onClick={() => {
+                setEditingItem(null)
+                setFormOpen(true)
+              }}
+              className="lisso-btn-black text-xs mt-1"
+            >
+              Tambah Target Pertama
+            </button>
+          )}
+        </div>
+      ) : viewMode === 'grid' ? (
+        <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-5 sm:gap-6">
           {filteredItems.map((item) => {
             const contributions = item.contributions ?? []
-            const savedAmount = contributions.reduce((acc: number, c: any) => acc + (c.amount ?? 0), 0)
+            const savedAmount = contributions.reduce((acc, c) => acc + (c.amount ?? 0), 0)
             const pct = Math.min(100, Math.round((savedAmount / (item.target_price || 1)) * 100))
             const isTargetSet = targetSetSuccess === item.id
+            const safeUrl = isSafeExternalUrl(item.url) ? item.url : null
 
             return (
               <div
                 key={item.id}
                 className="lisso-card overflow-hidden flex flex-col justify-between group hover:border-stone-300 dark:hover:border-stone-700 transition-all"
               >
-                {/* Image Cover */}
-                <div className="h-48 w-full bg-stone-100 dark:bg-[#141414] relative overflow-hidden">
+                <div className="h-44 sm:h-48 w-full bg-stone-100 dark:bg-[#181818] relative overflow-hidden">
                   {item.image_path ? (
                     <img
                       src={item.image_path}
                       alt={item.name}
-                      className="h-full w-full object-cover transition-colors"
+                      className="h-full w-full object-cover"
                     />
                   ) : (
-                    <div className="h-full w-full flex items-center justify-center text-stone-400 text-xs font-bold">
-                      No Image
+                    <div className="h-full w-full flex flex-col items-center justify-center gap-1.5 text-stone-400 text-xs font-bold">
+                      <Target size={24} />
+                      <span>Tanpa Gambar</span>
                     </div>
                   )}
 
-                  {/* Priority pill badge */}
                   <span className="absolute top-3 right-3 lisso-pill-green shadow-sm">
-                    Priority {item.priority}
+                    Prioritas {item.priority}
                   </span>
                 </div>
 
-                {/* Content */}
-                <div className="p-5 sm:p-6 space-y-4 flex-1 flex flex-col justify-between">
+                <div className="p-5 space-y-4 flex-1 flex flex-col justify-between">
                   <div className="space-y-1">
                     <h3 className="text-base font-extrabold text-stone-900 dark:text-stone-100 line-clamp-1">
                       {item.name}
                     </h3>
-                    <p className="text-xs text-stone-400">
-                      Target: <span className="font-bold text-stone-800 dark:text-stone-200">{formatRupiah(item.target_price)}</span>
+                    <p className="text-xs text-stone-500 dark:text-stone-400">
+                      Target:{' '}
+                      <span className="font-bold text-stone-800 dark:text-stone-200">
+                        {formatRupiah(item.target_price)}
+                      </span>
                     </p>
                     {item.note && (
                       <p className="text-xs text-stone-500 dark:text-stone-400 line-clamp-2 mt-1">
@@ -247,71 +276,85 @@ export function WishlistPage() {
                     )}
                   </div>
 
-                  {/* Progress bar */}
-                  <div className="space-y-1.5 pt-2">
-                    <div className="w-full bg-stone-100 dark:bg-stone-800 rounded-full h-2.5 overflow-hidden">
+                  <div className="space-y-1.5 pt-1">
+                    <div className="w-full bg-stone-200/80 dark:bg-stone-800 rounded-full h-2.5 overflow-hidden">
                       <div
                         className="bg-[#59715A] h-2.5 rounded-full transition-all duration-500"
                         style={{ width: `${pct}%` }}
                       />
                     </div>
-                    <div className="flex justify-between text-xs font-semibold">
+                    <div className="flex flex-wrap justify-between gap-1 text-xs font-semibold">
                       <span className="text-[#3F6244] dark:text-[#B5D8B8]">
                         {formatRupiah(savedAmount)} ({pct}%)
                       </span>
-                      <span className="text-stone-400">
-                        Remaining: {formatRupiah(Math.max(0, item.target_price - savedAmount))}
+                      <span className="text-stone-500 dark:text-stone-400">
+                        Kurang: {formatRupiah(Math.max(0, item.target_price - savedAmount))}
                       </span>
                     </div>
                   </div>
 
-                  {/* Action buttons */}
-                  <div className="pt-3 border-t border-stone-100 dark:border-white/[0.08] flex items-center justify-between gap-2">
+                  <div className="pt-3 border-t border-stone-100 dark:border-white/[0.08] flex flex-wrap items-center justify-between gap-2">
                     {item.status !== 'tercapai' ? (
-                      <div className="flex items-center gap-2">
+                      <div className="flex flex-wrap items-center gap-2">
                         <button
+                          type="button"
                           onClick={() => setDepositItem(item)}
-                          className="lisso-btn-black text-xs px-3.5 py-1.5"
+                          className="lisso-btn-black text-xs px-3.5 py-1.5 min-h-[36px]"
                         >
-                          Deposit
+                          Tabung
                         </button>
                         <button
-                          onClick={() => handleSetAsPeriodTarget(item)}
-                          className="lisso-btn-secondary text-xs px-3 py-1.5"
-                          title="Connect to monthly savings target"
+                          type="button"
+                          onClick={() => handleSetAsPeriodTarget(item, savedAmount)}
+                          disabled={updateSavingsTarget.isPending}
+                          className="lisso-btn-secondary text-xs px-3 py-1.5 min-h-[36px]"
+                          title="Jadikan acuan target tabungan bulanan"
                         >
-                          {isTargetSet ? '✓ Connected' : 'Set as Goal'}
+                          {isTargetSet ? '✓ Terhubung' : 'Jadikan Target'}
                         </button>
                       </div>
                     ) : (
-                      <span className="lisso-pill-green text-xs">Goal Achieved!</span>
+                      <span className="lisso-pill-green text-xs">Target Tercapai!</span>
                     )}
 
-                    <div className="flex items-center gap-1.5">
-                      {item.url && (
+                    <div className="flex items-center gap-1">
+                      <button
+                        type="button"
+                        onClick={() => handleToggleAchieved(item)}
+                        className="h-9 w-9 rounded-full hover:bg-emerald-50 dark:hover:bg-emerald-950/30 flex items-center justify-center text-stone-400 hover:text-emerald-600 dark:hover:text-emerald-400 transition-colors"
+                        title={
+                          item.status === 'tercapai' ? 'Aktifkan kembali' : 'Tandai sudah tercapai'
+                        }
+                      >
+                        <CheckCircle2 size={15} />
+                      </button>
+                      {safeUrl && (
                         <a
-                          href={item.url}
+                          href={safeUrl}
                           target="_blank"
                           rel="noopener noreferrer"
-                          className="h-8 w-8 rounded-full hover:bg-stone-100 dark:hover:bg-[#181818] flex items-center justify-center text-stone-400 hover:text-stone-700 dark:hover:text-stone-200 transition-colors"
+                          className="h-9 w-9 rounded-full hover:bg-stone-100 dark:hover:bg-[#181818] flex items-center justify-center text-stone-400 hover:text-stone-700 dark:hover:text-stone-200 transition-colors"
+                          title="Buka tautan produk"
                         >
                           <ExternalLink size={14} />
                         </a>
                       )}
                       <button
+                        type="button"
                         onClick={() => {
                           setEditingItem(item)
                           setFormOpen(true)
                         }}
-                        className="h-8 w-8 rounded-full hover:bg-stone-100 dark:hover:bg-[#181818] flex items-center justify-center text-stone-400 hover:text-stone-700 dark:hover:text-stone-200 transition-colors"
-                        title="Edit impian"
+                        className="h-9 w-9 rounded-full hover:bg-stone-100 dark:hover:bg-[#181818] flex items-center justify-center text-stone-400 hover:text-stone-700 dark:hover:text-stone-200 transition-colors"
+                        title="Ubah impian"
                       >
                         <Pencil size={14} />
                       </button>
                       <button
+                        type="button"
                         onClick={() => handleDeleteItem(item)}
-                        className="h-8 w-8 rounded-full hover:bg-rose-50 dark:hover:bg-rose-950/30 flex items-center justify-center text-stone-400 hover:text-rose-600 dark:hover:text-rose-400 transition-colors"
-                        title="Delete dream target"
+                        className="h-9 w-9 rounded-full hover:bg-rose-50 dark:hover:bg-rose-950/30 flex items-center justify-center text-stone-400 hover:text-rose-600 dark:hover:text-rose-400 transition-colors"
+                        title="Hapus target"
                       >
                         <Trash2 size={14} />
                       </button>
@@ -323,50 +366,60 @@ export function WishlistPage() {
           })}
         </div>
       ) : (
-        /* List View */
         <div className="space-y-3">
           {filteredItems.map((item) => {
             const contributions = item.contributions ?? []
-            const savedAmount = contributions.reduce((acc: number, c: any) => acc + (c.amount ?? 0), 0)
+            const savedAmount = contributions.reduce((acc, c) => acc + (c.amount ?? 0), 0)
             const pct = Math.min(100, Math.round((savedAmount / (item.target_price || 1)) * 100))
 
             return (
               <div
                 key={item.id}
-                className="lisso-card p-5 flex flex-col sm:flex-row sm:items-center justify-between gap-4"
+                className="lisso-card p-4 sm:p-5 flex flex-col sm:flex-row sm:items-center justify-between gap-4"
               >
-                <div>
-                  <h3 className="text-sm font-extrabold text-stone-900 dark:text-stone-100">
+                <div className="min-w-0">
+                  <h3 className="text-sm font-extrabold text-stone-900 dark:text-stone-100 truncate">
                     {item.name}
                   </h3>
                   <p className="text-xs text-stone-500 dark:text-stone-400 mt-0.5">
-                    Target: {formatRupiah(item.target_price)} • Saved: {formatRupiah(savedAmount)} ({pct}%)
+                    Target: {formatRupiah(item.target_price)} • Terkumpul: {formatRupiah(savedAmount)} ({pct}%)
                   </p>
                 </div>
 
-                <div className="flex items-center gap-3">
+                <div className="flex flex-wrap items-center gap-2">
                   {item.status !== 'tercapai' && (
                     <button
+                      type="button"
                       onClick={() => setDepositItem(item)}
                       className="lisso-btn-black text-xs px-4 py-2"
                     >
-                      Add Deposit
+                      Setor Tabungan
                     </button>
                   )}
                   <button
+                    type="button"
+                    onClick={() => handleToggleAchieved(item)}
+                    className="h-9 w-9 rounded-full hover:bg-emerald-50 dark:hover:bg-emerald-950/30 flex items-center justify-center text-stone-400 hover:text-emerald-600 transition-colors"
+                    title={item.status === 'tercapai' ? 'Aktifkan kembali' : 'Tandai tercapai'}
+                  >
+                    <CheckCircle2 size={15} />
+                  </button>
+                  <button
+                    type="button"
                     onClick={() => {
                       setEditingItem(item)
                       setFormOpen(true)
                     }}
-                    className="h-8 w-8 rounded-full hover:bg-stone-100 dark:hover:bg-[#181818] flex items-center justify-center text-stone-400 hover:text-stone-700 dark:hover:text-stone-200 transition-colors"
-                    title="Edit impian"
+                    className="h-9 w-9 rounded-full hover:bg-stone-100 dark:hover:bg-[#181818] flex items-center justify-center text-stone-400 hover:text-stone-700 dark:hover:text-stone-200 transition-colors"
+                    title="Ubah impian"
                   >
                     <Pencil size={14} />
                   </button>
                   <button
+                    type="button"
                     onClick={() => handleDeleteItem(item)}
-                    className="h-8 w-8 rounded-full hover:bg-rose-50 dark:hover:bg-rose-950/30 flex items-center justify-center text-stone-400 hover:text-rose-600 dark:hover:text-rose-400 transition-colors"
-                    title="Delete dream target"
+                    className="h-9 w-9 rounded-full hover:bg-rose-50 dark:hover:bg-rose-950/30 flex items-center justify-center text-stone-400 hover:text-rose-600 dark:hover:text-rose-400 transition-colors"
+                    title="Hapus target"
                   >
                     <Trash2 size={14} />
                   </button>
@@ -377,14 +430,12 @@ export function WishlistPage() {
         </div>
       )}
 
-      {/* Form Dialog */}
       <WishlistFormDialog
         open={formOpen}
         onClose={() => setFormOpen(false)}
         initialItem={editingItem}
       />
 
-      {/* Deposit Dialog */}
       <WishlistDepositDialog
         open={Boolean(depositItem)}
         onClose={() => setDepositItem(null)}

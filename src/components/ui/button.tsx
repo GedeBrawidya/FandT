@@ -4,7 +4,7 @@ import { type ButtonHTMLAttributes, forwardRef } from 'react'
 import { cn } from '@/lib/utils'
 
 const buttonVariants = cva(
-  'touch-target inline-flex items-center justify-center gap-2 rounded-full px-4 text-xs font-semibold tracking-tight transition-all duration-200 active:scale-[.98] disabled:pointer-events-none disabled:opacity-40',
+  'inline-flex items-center justify-center gap-2 rounded-full px-4 text-xs font-semibold tracking-tight transition-all duration-200 active:scale-[.98] disabled:pointer-events-none disabled:opacity-40',
   {
     variants: {
       variant: {
@@ -20,17 +20,17 @@ const buttonVariants = cva(
           'text-stone-700 dark:text-stone-300 hover:bg-stone-100 dark:hover:bg-stone-800',
       },
       size: {
-        default: 'h-10 px-5',
-        icon: 'h-10 w-10 px-0',
-        sm: 'h-8 px-3.5 text-xs',
-        lg: 'h-12 px-6 text-sm',
+        default: 'min-h-[44px] h-11 px-5',
+        icon: 'min-h-[44px] min-w-[44px] h-11 w-11 px-0',
+        sm: 'min-h-[38px] h-9 px-3.5 text-xs',
+        lg: 'min-h-[48px] h-12 px-6 text-sm',
       },
     },
     defaultVariants: {
       variant: 'default',
       size: 'default',
     },
-  }
+  },
 )
 
 export interface ButtonProps
@@ -43,7 +43,7 @@ const Button = forwardRef<HTMLButtonElement, ButtonProps>(
   ({ className, variant, size, asChild = false, ...props }, ref) => {
     const Comp = asChild ? Slot : 'button'
     return <Comp className={cn(buttonVariants({ variant, size }), className)} ref={ref} {...props} />
-  }
+  },
 )
 Button.displayName = 'Button'
 

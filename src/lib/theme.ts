@@ -18,6 +18,11 @@ export function setThemeClass(theme: Theme) {
     root.classList.remove('dark')
   }
   localStorage.setItem('ruang_theme', theme)
+
+  const themeMeta = document.querySelector('meta[name="theme-color"]')
+  if (themeMeta) {
+    themeMeta.setAttribute('content', theme === 'dark' ? '#090909' : '#FAF7F2')
+  }
 }
 
 export function useTheme() {

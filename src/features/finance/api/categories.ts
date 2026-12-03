@@ -1,79 +1,106 @@
-import { supabase } from '@/lib/supabase'
+import { getApiContext } from '@/lib/supabase'
+import { getFriendlyErrorMessage } from '@/lib/errors'
 import type { Category, CategoryInsert } from '@/types/database'
-import { getMockCategories, saveMockCategory, archiveMockCategory, isUuid } from '@/lib/mock-storage'
+import { getMockCategories, saveMockCategory, archiveMockCategory } from '@/lib/mock-storage'
 
 export async function getCategories(kind?: 'expense' | 'income' | 'task'): Promise<Category[]> {
-  if (supabase) {
-    try {
-      const { data: { user } } = await supabase.auth.getUser()
-      if (user && user.app_metadata?.provider !== 'demo') {
-        let query = supabase
-          .from('categories')
-          .select('*')
-          .eq('user_id', user.id)
-          .eq('is_archived', false)
-          .order('sort_order', { ascending: true })
-        if (kind) {
-          query = query.eq('kind', kind)
-        }
-        const { data, error } = await query
-        if (!error && data) return data
-        return []
-      }
-    } catch {
-      // fallback
-    }
+  const ctx = await getApiContext()
+
+  if (ctx.mode === 'demo') {
+    return getMockCategories(kind)
   }
-  return getMockCategories(kind)
+  if (ctx.mode === 'unauthenticated') {
+    return []
+  }
+
+  let query = ctx.client
+    .from('categories')
+    .select('*')
+    .eq('user_id', ctx.user.id)
+    .eq('is_archived', false)
+    .order('sort_order', { ascending: true })
+
+  if (kind) {
+    query = query.eq('kind', kind)
+  }
+
+  const { data, error } = await query
+  if (error) {
+    throw new Error(getFriendlyErrorMessage(error, 'Gagal memuat daftar kategori.'))
+  }
+
+  return (data as Category[]) ?? []
 }
 
 export async function createCategory(input: Omit<CategoryInsert, 'user_id'>): Promise<Category> {
-  if (supabase) {
-    try {
-      const { data: { user } } = await supabase.auth.getUser()
-      if (user && user.app_metadata?.provider !== 'demo') {
-        const { data, error } = await supabase
-          .from('categories')
-          .insert({ ...input, user_id: user.id })
-          .select()
-          .single()
-        if (!error && data) return data
-      }
-    } catch {
-      // fallback
-    }
+  const ctx = await getApiContext()
+
+  if (ctx.mode === 'demo') {
+    return saveMockCategory(input as Category)
   }
-  return saveMockCategory(input as any)
+  if (ctx.mode === 'unauthenticated') {
+    throw new Error('Kamu harus masuk terlebih dahulu untuk membuat kategori.')
+  }
+
+  const { data, error } = await ctx.client
+    .from('categories')
+    .insert({ ...input, user_id: ctx.user.id })
+    .select()
+    .single()
+
+  if (error) {
+    throw new Error(getFriendlyErrorMessage(error, 'Gagal menambahkan kategori baru.'))
+  }
+
+  return data as Category
 }
 
-export async function updateCategory(id: string, input: Partial<Omit<CategoryInsert, 'user_id'>>): Promise<Category> {
-  if (supabase && isUuid(id)) {
-    try {
-      const { data, error } = await supabase
-        .from('categories')
-        .update({ ...input, updated_at: new Date().toISOString() })
-        .eq('id', id)
-        .select()
-        .single()
-      if (!error && data) return data
-    } catch {
-      // fallback
-    }
+export async function updateCategory(
+  id: string,
+  input: Partial<Omit<CategoryInsert, 'user_id'>>,
+): Promise<Category> {
+  const ctx = await getApiContext()
+
+  if (ctx.mode === 'demo') {
+    return saveMockCategory({ id, ...input } as Category)
   }
-  return saveMockCategory({ id, ...input } as any)
+  if (ctx.mode === 'unauthenticated') {
+    throw new Error('Kamu harus masuk terlebih dahulu untuk mengubah kategori.')
+  }
+
+  const { data, error } = await ctx.client
+    .from('categories')
+    .update({ ...input, updated_at: new Date().toISOString() })
+    .eq('id', id)
+    .eq('user_id', ctx.user.id)
+    .select()
+    .single()
+
+  if (error) {
+    throw new Error(getFriendlyErrorMessage(error, 'Gagal memperbarui kategori.'))
+  }
+
+  return data as Category
 }
 
 export async function archiveCategory(id: string): Promise<void> {
-  if (supabase && isUuid(id)) {
-    try {
-      const { error } = await supabase
-        .from('categories')
-        .update({ is_archived: true, updated_at: new Date().toISOString() })
-        .eq('id', id)
-      if (!error) return
-    } catch {
-      // fallback
-    }
+  const ctx = await getApiContext()
+
+  if (ctx.mode === 'demo') {
+    archiveMockCategory(id)
+    return
   }
-  archiveMockCategory(id)
+  if (ctx.mode === 'unauthenticated') {
+    throw new Error('Kamu harus masuk terlebih dahulu untuk mengarsipkan kategori.')
+  }
+
+  const { error } = await ctx.client
+    .from('categories')
+    .update({ is_archived: true, updated_at: new Date().toISOString() })
+    .eq('id', id)
+    .eq('user_id', ctx.user.id)
+
+  if (error) {
+    throw new Error(getFriendlyErrorMessage(error, 'Gagal mengarsipkan kategori.'))
+  }
 }

@@ -2,19 +2,15 @@ import { useMemo } from 'react'
 import { useNavigate } from 'react-router-dom'
 import { format, isPast, isToday, isTomorrow } from 'date-fns'
 import type { Task } from '@/types/database'
-import { useToggleTaskStatus, useDeleteTask } from '@/features/tasks/hooks/use-tasks'
+import { useToggleTaskStatus } from '@/features/tasks/hooks/use-tasks'
 import { sortByDeadline } from '@/features/tasks/utils/task-groups'
 import {
   Plus,
-  MoreHorizontal,
   CheckCircle2,
   Circle,
-  Clock,
-  Bell,
-  AlignLeft,
   ArrowRight,
   ArrowLeft,
-  Trash2,
+  Pencil,
 } from 'lucide-react'
 
 interface TaskBoardViewProps {
@@ -26,7 +22,6 @@ interface TaskBoardViewProps {
 export function TaskBoardView({ tasks, onEditTask, onAddTask }: TaskBoardViewProps) {
   const navigate = useNavigate()
   const toggleStatus = useToggleTaskStatus()
-  const deleteTask = useDeleteTask()
 
   const columns = useMemo(() => {
     return {
@@ -41,28 +36,28 @@ export function TaskBoardView({ tasks, onEditTask, onAddTask }: TaskBoardViewPro
     const subtasks = task.subtasks ?? []
     const completedSubtasks = subtasks.filter((s) => s.is_done).length
 
-    // Due date formatting
     let dueText = ''
     let isOverdue = false
     if (task.due_at) {
       const dueDate = new Date(task.due_at)
-      if (isToday(dueDate)) {
-        dueText = `Today${task.all_day ? '' : `, ${format(dueDate, 'HH:mm')}`}`
-      } else if (isTomorrow(dueDate)) {
-        dueText = `Tomorrow${task.all_day ? '' : `, ${format(dueDate, 'HH:mm')}`}`
-      } else {
-        dueText = format(dueDate, 'dd MMM')
+      if (!Number.isNaN(dueDate.getTime())) {
+        if (isToday(dueDate)) {
+          dueText = `Hari ini${task.all_day ? '' : `, ${format(dueDate, 'HH:mm')}`}`
+        } else if (isTomorrow(dueDate)) {
+          dueText = `Besok${task.all_day ? '' : `, ${format(dueDate, 'HH:mm')}`}`
+        } else {
+          dueText = format(dueDate, 'dd MMM')
+        }
+        isOverdue = !isDone && isPast(dueDate) && !isToday(dueDate)
       }
-      isOverdue = !isDone && isPast(dueDate) && !isToday(dueDate)
     }
 
     return (
       <div
         key={task.id}
         onClick={() => navigate(`/tasks/${task.id}`)}
-        className="group relative bg-white dark:bg-[#181818] hover:bg-[#F6F1EA] dark:hover:bg-[#202020] rounded-2xl p-4 border-0 shadow-xs transition-colors cursor-pointer flex flex-col gap-3"
+        className="group relative bg-white dark:bg-[#181818] hover:bg-[#F6F1EA] dark:hover:bg-[#202020] rounded-2xl p-4 border border-stone-200/60 dark:border-white/[0.06] shadow-xs transition-colors cursor-pointer flex flex-col gap-3"
       >
-        {/* Top: Checkbox & Title */}
         <div className="flex items-start gap-2.5">
           <button
             type="button"
@@ -71,8 +66,8 @@ export function TaskBoardView({ tasks, onEditTask, onAddTask }: TaskBoardViewPro
               const nextStatus = isDone ? 'todo' : 'done'
               toggleStatus.mutate({ id: task.id, status: nextStatus })
             }}
-            className="mt-0.5 shrink-0 transition-colors text-stone-400 hover:text-stone-700 dark:hover:text-stone-200"
-            title={isDone ? 'Mark as incomplete' : 'Mark as completed'}
+            aria-label={isDone ? 'Tandai belum selesai' : 'Tandai selesai'}
+            className="mt-0.5 p-1 -m-1 shrink-0 transition-colors text-stone-400 hover:text-stone-700 dark:hover:text-stone-200"
           >
             {isDone ? (
               <CheckCircle2 size={18} className="text-emerald-500 fill-emerald-500/10" />
@@ -98,30 +93,41 @@ export function TaskBoardView({ tasks, onEditTask, onAddTask }: TaskBoardViewPro
               </p>
             )}
           </div>
+
+          {onEditTask && (
+            <button
+              type="button"
+              onClick={(e) => {
+                e.stopPropagation()
+                onEditTask(task)
+              }}
+              aria-label="Ubah tugas"
+              className="h-8 w-8 rounded-full flex items-center justify-center text-stone-400 hover:text-stone-800 dark:hover:text-stone-100 hover:bg-stone-100 dark:hover:bg-white/10 transition-colors shrink-0 sm:opacity-0 sm:group-hover:opacity-100"
+              title="Ubah tugas"
+            >
+              <Pencil size={13} />
+            </button>
+          )}
         </div>
 
-        {/* Clean Typography Badges (Minimalist, no icon clutter) */}
         <div className="flex flex-wrap items-center gap-1.5 pt-0.5">
-          {/* Priority */}
           {task.priority === 'high' && (
             <span className="px-2 py-0.5 rounded-lg text-[10px] font-extrabold bg-rose-500/10 text-rose-600 dark:bg-rose-500/20 dark:text-rose-400">
-              High
+              Tinggi
             </span>
           )}
           {task.priority === 'med' && (
-            <span className="px-2 py-0.5 rounded-lg text-[10px] font-extrabold bg-amber-500/10 text-amber-600 dark:bg-amber-500/20 dark:text-amber-400">
-              Medium
+            <span className="px-2 py-0.5 rounded-lg text-[10px] font-extrabold bg-amber-500/10 text-amber-700 dark:bg-amber-500/20 dark:text-amber-300">
+              Sedang
             </span>
           )}
 
-          {/* Subtasks Count */}
           {subtasks.length > 0 && (
             <span className="px-2 py-0.5 rounded-lg text-[10px] font-bold bg-stone-100 dark:bg-stone-800 text-stone-600 dark:text-stone-300">
-              {completedSubtasks}/{subtasks.length} Subtasks
+              {completedSubtasks}/{subtasks.length} Subtugas
             </span>
           )}
 
-          {/* Due Date */}
           {dueText && (
             <span
               className={`px-2 py-0.5 rounded-lg text-[10px] font-bold ${
@@ -136,7 +142,6 @@ export function TaskBoardView({ tasks, onEditTask, onAddTask }: TaskBoardViewPro
             </span>
           )}
 
-          {/* Category */}
           {task.category && (
             <span className="ml-auto text-[10px] font-bold text-stone-500 dark:text-stone-400 bg-stone-100/80 dark:bg-stone-800 px-2 py-0.5 rounded-lg truncate max-w-[110px]">
               {task.category.name}
@@ -144,7 +149,6 @@ export function TaskBoardView({ tasks, onEditTask, onAddTask }: TaskBoardViewPro
           )}
         </div>
 
-        {/* Board Move Pipeline Controls */}
         <div className="pt-2 border-t border-stone-100 dark:border-white/[0.04] flex items-center justify-between text-[11px] font-semibold text-stone-400">
           <div className="flex items-center gap-1">
             {currentStatus !== 'todo' && (
@@ -155,11 +159,11 @@ export function TaskBoardView({ tasks, onEditTask, onAddTask }: TaskBoardViewPro
                   const prev = currentStatus === 'done' ? 'doing' : 'todo'
                   toggleStatus.mutate({ id: task.id, status: prev })
                 }}
-                className="flex items-center gap-1 px-2 py-0.5 rounded-md hover:bg-stone-200/60 dark:hover:bg-stone-800 text-stone-500 dark:text-stone-400 hover:text-stone-900 dark:hover:text-stone-100 transition-colors"
-                title="Move to previous column"
+                className="flex items-center gap-1 px-2.5 py-1 rounded-lg hover:bg-stone-200/60 dark:hover:bg-stone-800 text-stone-500 dark:text-stone-400 hover:text-stone-900 dark:hover:text-stone-100 transition-colors"
+                title="Pindah ke kolom sebelumnya"
               >
                 <ArrowLeft size={11} />
-                <span>{currentStatus === 'done' ? 'Doing' : 'To Do'}</span>
+                <span>{currentStatus === 'done' ? 'Dikerjakan' : 'Akan Datang'}</span>
               </button>
             )}
           </div>
@@ -173,14 +177,14 @@ export function TaskBoardView({ tasks, onEditTask, onAddTask }: TaskBoardViewPro
                   const next = currentStatus === 'todo' ? 'doing' : 'done'
                   toggleStatus.mutate({ id: task.id, status: next })
                 }}
-                className={`flex items-center gap-1 px-2.5 py-0.5 rounded-md transition-colors ${
+                className={`flex items-center gap-1 px-2.5 py-1 rounded-lg transition-colors ${
                   currentStatus === 'doing'
-                    ? 'bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 font-bold hover:bg-emerald-500/20'
+                    ? 'bg-emerald-500/10 text-emerald-700 dark:text-emerald-400 font-bold hover:bg-emerald-500/20'
                     : 'bg-stone-100 dark:bg-stone-800 text-stone-700 dark:text-stone-200 hover:bg-stone-200 dark:hover:bg-stone-700'
                 }`}
-                title="Move to next column"
+                title="Pindah ke tahap berikutnya"
               >
-                <span>{currentStatus === 'todo' ? 'Start' : 'Done'}</span>
+                <span>{currentStatus === 'todo' ? 'Kerjakan' : 'Selesai'}</span>
                 <ArrowRight size={11} />
               </button>
             )}
@@ -194,12 +198,11 @@ export function TaskBoardView({ tasks, onEditTask, onAddTask }: TaskBoardViewPro
     title: string,
     statusKey: 'todo' | 'doing' | 'done',
     items: Task[],
-    headerPill: string
+    headerPill: string,
   ) => {
     return (
-      <div className="flex-1 min-w-[300px] max-w-[420px] bg-[#EDE7DD]/80 dark:bg-[#141414] rounded-[26px] p-4 flex flex-col gap-3.5 border-0 shadow-xs">
-        {/* Column Header: Title, Count, More Options */}
-        <div className="flex items-center justify-between px-2 pt-1">
+      <div className="w-[calc(100vw-2rem)] sm:w-[320px] lg:w-auto lg:flex-1 lg:min-w-[280px] max-w-[420px] shrink-0 snap-center bg-[#EDE7DD]/80 dark:bg-[#141414] rounded-[26px] p-4 flex flex-col gap-3.5 border border-stone-200/70 dark:border-white/[0.08] shadow-xs">
+        <div className="flex items-center justify-between px-1 pt-0.5">
           <div className="flex items-center gap-2.5">
             <h3 className="text-sm font-extrabold text-stone-900 dark:text-stone-100 tracking-tight">
               {title}
@@ -209,53 +212,63 @@ export function TaskBoardView({ tasks, onEditTask, onAddTask }: TaskBoardViewPro
             </span>
           </div>
 
-          <div className="flex items-center gap-1">
+          {onAddTask && (
             <button
               type="button"
-              onClick={() => onAddTask?.(statusKey)}
-              className="p-1 rounded-lg text-stone-400 hover:text-stone-900 dark:hover:text-stone-100 hover:bg-stone-200/60 dark:hover:bg-stone-800 transition-colors"
-              title={`Add task to ${title}`}
+              onClick={() => onAddTask(statusKey)}
+              className="h-8 w-8 rounded-full flex items-center justify-center text-stone-500 hover:text-stone-900 dark:text-stone-400 dark:hover:text-stone-100 hover:bg-stone-200/70 dark:hover:bg-stone-800 transition-colors"
+              title={`Tambah tugas ke ${title}`}
+              aria-label={`Tambah tugas ke ${title}`}
             >
               <Plus size={16} />
             </button>
-            <button
-              type="button"
-              className="p-1 rounded-lg text-stone-400 hover:text-stone-900 dark:hover:text-stone-100 hover:bg-stone-200/60 dark:hover:bg-stone-800 transition-colors"
-              title="Column options"
-            >
-              <MoreHorizontal size={16} />
-            </button>
-          </div>
+          )}
         </div>
 
-        {/* Card Stack */}
-        <div className="space-y-3 overflow-y-auto max-h-[calc(100vh-280px)] pr-1 no-scrollbar flex-1">
+        <div className="space-y-3 overflow-y-auto max-h-[60vh] lg:max-h-[calc(100vh-280px)] pr-0.5 no-scrollbar flex-1">
           {items.length === 0 ? (
-            <div className="py-10 text-center rounded-2xl border border-dashed border-stone-300/70 dark:border-stone-800/80 text-xs font-semibold text-stone-400">
-              No tasks in {title}
+            <div className="py-10 text-center rounded-2xl border border-dashed border-stone-300/80 dark:border-stone-800 text-xs font-semibold text-stone-400">
+              Belum ada tugas di {title}
             </div>
           ) : (
             items.map((task) => renderCard(task, statusKey))
           )}
         </div>
 
-        {/* Column Footer: Add a card */}
-        <button
-          type="button"
-          onClick={() => onAddTask?.(statusKey)}
-          className="flex items-center justify-center gap-2 w-full py-2.5 px-3 rounded-2xl text-xs font-bold text-stone-600 hover:text-stone-900 dark:text-stone-400 dark:hover:text-stone-100 bg-white/40 dark:bg-white/[0.03] hover:bg-white dark:hover:bg-white/[0.08] border-0 transition-all shadow-2xs"
-        >
-          <span>Add a card</span>
-        </button>
+        {onAddTask && (
+          <button
+            type="button"
+            onClick={() => onAddTask(statusKey)}
+            className="min-h-[40px] flex items-center justify-center gap-2 w-full py-2 px-3 rounded-2xl text-xs font-bold text-stone-600 hover:text-stone-900 dark:text-stone-400 dark:hover:text-stone-100 bg-white/50 dark:bg-white/[0.04] hover:bg-white dark:hover:bg-white/[0.08] transition-all shadow-2xs"
+          >
+            <Plus size={14} />
+            <span>Tambah Tugas</span>
+          </button>
+        )}
       </div>
     )
   }
 
   return (
-    <div className="flex gap-5 overflow-x-auto pb-6 no-scrollbar items-start">
-      {renderColumn('To Do', 'todo', columns.todo, 'bg-stone-200 text-stone-800 dark:bg-stone-800 dark:text-stone-200')}
-      {renderColumn('Doing', 'doing', columns.doing, 'bg-amber-500/20 text-amber-700 dark:bg-amber-500/20 dark:text-amber-300')}
-      {renderColumn('Done', 'done', columns.done, 'bg-emerald-500/20 text-emerald-700 dark:bg-emerald-500/20 dark:text-emerald-300')}
+    <div className="flex gap-4 sm:gap-5 overflow-x-auto pb-4 no-scrollbar items-start snap-x snap-mandatory">
+      {renderColumn(
+        'Akan Datang',
+        'todo',
+        columns.todo,
+        'bg-stone-200 text-stone-800 dark:bg-stone-800 dark:text-stone-200',
+      )}
+      {renderColumn(
+        'Dikerjakan',
+        'doing',
+        columns.doing,
+        'bg-amber-500/20 text-amber-700 dark:bg-amber-500/20 dark:text-amber-300',
+      )}
+      {renderColumn(
+        'Selesai',
+        'done',
+        columns.done,
+        'bg-emerald-500/20 text-emerald-700 dark:bg-emerald-500/20 dark:text-emerald-300',
+      )}
     </div>
   )
 }

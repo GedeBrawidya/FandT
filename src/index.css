@@ -19,12 +19,20 @@
   }
 
   body {
-    @apply min-h-screen bg-[#FAF7F2] text-stone-900 dark:bg-[#090909] dark:text-stone-100 antialiased selection:bg-stone-900 selection:text-white dark:selection:bg-white dark:selection:text-stone-900;
+    @apply min-h-dvh bg-[#FAF7F2] text-stone-900 dark:bg-[#090909] dark:text-stone-100 antialiased selection:bg-stone-900 selection:text-white dark:selection:bg-white dark:selection:text-stone-900;
     transition: background-color 0.25s ease, color 0.25s ease;
+    overflow-x: hidden;
   }
 
   button, a {
     -webkit-tap-highlight-color: transparent;
+  }
+
+  /* Prevent iOS Safari automatic zoom when focusing form fields */
+  @media (max-width: 639px) {
+    input, select, textarea {
+      font-size: 16px !important;
+    }
   }
 
   :focus-visible {
@@ -33,7 +41,6 @@
 }
 
 @layer utilities {
-  /* Completely hide native scrollbars across all browsers */
   .no-scrollbar::-webkit-scrollbar {
     display: none !important;
     width: 0 !important;
@@ -46,7 +53,7 @@
 }
 
 @layer components {
-  /* Lisso Clean UI components */
+  /* Cards & Glass surfaces */
   .lisso-card {
     @apply bg-white dark:bg-[#141414] rounded-[24px] shadow-[0_10px_30px_-5px_rgba(30,22,12,0.08),0_4px_12px_-2px_rgba(30,22,12,0.04)] dark:shadow-[0_12px_36px_rgba(0,0,0,0.5)] border border-stone-200/90 dark:border-white/[0.12] transition-all duration-300;
   }
@@ -80,13 +87,12 @@
 
   /* Action Buttons */
   .lisso-btn-black {
-    @apply inline-flex items-center justify-center gap-2 rounded-full bg-stone-900 text-white hover:bg-stone-800 dark:bg-stone-100 dark:text-stone-900 dark:hover:bg-white px-5 py-2.5 text-xs font-semibold transition-all active:scale-95;
+    @apply inline-flex items-center justify-center gap-2 min-h-[40px] rounded-full bg-stone-900 text-white hover:bg-stone-800 dark:bg-stone-100 dark:text-stone-900 dark:hover:bg-white px-5 py-2 text-xs font-semibold transition-all active:scale-95 disabled:opacity-50 disabled:pointer-events-none;
   }
   .lisso-btn-secondary {
-    @apply inline-flex items-center justify-center gap-2 rounded-full bg-stone-100 text-stone-800 hover:bg-stone-200 dark:bg-stone-800 dark:text-stone-200 dark:hover:bg-stone-700 px-4 py-2 text-xs font-semibold transition-all active:scale-95;
+    @apply inline-flex items-center justify-center gap-2 min-h-[40px] rounded-full bg-stone-100 text-stone-800 hover:bg-stone-200 dark:bg-stone-800 dark:text-stone-200 dark:hover:bg-stone-700 px-4 py-2 text-xs font-semibold transition-all active:scale-95 disabled:opacity-50 disabled:pointer-events-none;
   }
 
-  /* Retain glass classes for compatibility if needed */
   .glass {
     @apply border border-stone-200/50 bg-white/80 dark:border-white/[0.08] dark:bg-[#141414]/90 shadow-lisso backdrop-blur-xl;
   }
@@ -94,94 +100,79 @@
     @apply border border-stone-200/60 bg-white/95 dark:border-white/[0.1] dark:bg-[#141414]/95 shadow-lisso backdrop-blur-2xl;
   }
   .touch-target {
-    @apply min-h-11 min-w-11;
+    @apply min-h-[44px] min-w-[44px];
   }
 
-  .dashboard-screen { @apply relative flex flex-col gap-1.5 xl:gap-2; }
-  .dashboard-intro { @apply relative z-10 flex items-center justify-between gap-4 shrink-0 px-1; }
-  .dashboard-intro h1 { @apply text-xl xl:text-[22px] font-extrabold tracking-tight text-stone-900 dark:text-stone-100; }
-  .eyebrow { @apply text-[9.5px] font-bold uppercase tracking-[0.14em] text-stone-500; }
-  .dashboard-actions { @apply flex items-center gap-2; }
-  .dashboard-period { @apply hidden sm:block rounded-full border border-stone-200 bg-white px-2.5 py-1.5 text-[11px] font-semibold text-stone-600 hover:border-stone-400 dark:border-white/[0.08] dark:bg-[#141414] dark:text-stone-300; }
-  .dashboard-add { @apply px-3 py-1.5 text-[11px]; }
-  .dashboard-grid { @apply relative z-10 grid flex-1 min-h-0 grid-cols-1 gap-2 lg:gap-2.5 lg:grid-cols-[.82fr_1.16fr_.82fr]; }
-  .dashboard-rail, .dashboard-middle-rail { @apply grid min-h-0 gap-2 lg:gap-2.5; }
-  .dashboard-left-rail { @apply grid-rows-3; }
-  .dashboard-middle-rail { @apply grid-rows-[auto_1fr_1fr]; }
-  .dashboard-right-rail { @apply grid-rows-[1.1fr_auto]; }
+  /* Dashboard layout */
+  .dashboard-screen { @apply relative flex flex-col gap-3 lg:gap-2 xl:gap-2.5 min-h-0; }
+  .dashboard-intro { @apply relative z-10 flex flex-wrap items-center justify-between gap-3 shrink-0 px-0.5; }
+  .dashboard-intro h1 { @apply text-xl sm:text-2xl xl:text-[22px] font-extrabold tracking-tight text-stone-900 dark:text-stone-100; }
+  .eyebrow { @apply text-[10px] font-bold uppercase tracking-[0.14em] text-stone-500 dark:text-stone-400; }
+  .dashboard-actions { @apply flex items-center gap-2 shrink-0; }
+  .dashboard-period { @apply hidden sm:inline-flex items-center rounded-full border border-stone-200 bg-white/80 backdrop-blur-md px-3 py-1.5 text-[11px] font-semibold text-stone-700 hover:border-stone-400 dark:border-white/[0.1] dark:bg-[#141414]/80 dark:text-stone-200 dark:hover:border-white/25 transition-colors; }
+  .dashboard-add { @apply px-3.5 py-1.5 text-xs; }
+  .dashboard-grid { @apply relative z-10 grid flex-1 min-h-0 grid-cols-1 gap-3 lg:gap-2.5 lg:grid-cols-[.82fr_1.16fr_.82fr]; }
+  .dashboard-rail, .dashboard-middle-rail { @apply grid min-h-0 gap-3 lg:gap-2.5; }
+  .dashboard-left-rail { @apply lg:grid-rows-3; }
+  .dashboard-middle-rail { @apply lg:grid-rows-[auto_1fr_1fr]; }
+  .dashboard-right-rail { @apply lg:grid-rows-[1.1fr_auto]; }
   .dashboard-card {
-    @apply min-h-0 overflow-hidden rounded-[22px] xl:rounded-[24px] border border-stone-200/90 dark:border-white/[0.12] bg-white dark:bg-[#141414] px-4 py-3.5 xl:px-5 xl:py-4 shadow-[0_8px_24px_-4px_rgba(35,25,15,0.08),0_2px_8px_-1px_rgba(35,25,15,0.05)] dark:shadow-[0_10px_30px_rgba(0,0,0,0.5)] transition-all duration-200;
+    @apply min-h-0 overflow-hidden rounded-[22px] xl:rounded-[24px] border border-stone-200/90 dark:border-white/[0.12] bg-white dark:bg-[#141414] px-4 py-4 xl:px-5 xl:py-4 shadow-[0_8px_24px_-4px_rgba(35,25,15,0.08),0_2px_8px_-1px_rgba(35,25,15,0.05)] dark:shadow-[0_10px_30px_rgba(0,0,0,0.5)] transition-all duration-200;
   }
   .dashboard-card:hover {
     @apply shadow-[0_14px_34px_-4px_rgba(35,25,15,0.12)] dark:shadow-[0_14px_40px_rgba(0,0,0,0.6)] border-stone-300 dark:border-white/[0.18];
   }
-  .dashboard-card h2 { @apply mt-1.5 xl:mt-2 truncate text-xs xl:text-sm font-extrabold text-stone-900 dark:text-stone-100; }
-  .card-kicker { @apply flex items-center justify-between gap-2 text-[10px] font-bold uppercase tracking-[0.11em] text-stone-500; }
-  .card-kicker > button { @apply normal-case tracking-normal text-[10.5px] font-bold text-stone-700 rounded-lg px-2 py-0.5 -mr-1 transition-colors hover:bg-[#F3EEE6] hover:text-stone-900 dark:text-stone-200 dark:hover:bg-stone-800; }
-  .dashboard-amount { @apply mt-1.5 xl:mt-2 text-xl xl:text-[22px] font-extrabold tracking-tight text-stone-900 tabular-nums dark:text-stone-100; }
-  .card-copy { @apply mt-0.5 text-[10.5px] leading-snug text-stone-500 dark:text-stone-400; }
-  .status-good, .status-danger { @apply rounded-full px-2 py-0.5 text-[10px] font-bold normal-case tracking-normal; }
+  .dashboard-card h2 { @apply mt-1.5 xl:mt-2 truncate text-sm font-extrabold text-stone-900 dark:text-stone-100; }
+  .card-kicker { @apply flex items-center justify-between gap-2 text-[10px] font-bold uppercase tracking-[0.11em] text-stone-500 dark:text-stone-400; }
+  .card-kicker > button { @apply normal-case tracking-normal text-[11px] font-bold text-stone-700 rounded-lg px-2.5 py-1 -mr-1 transition-colors hover:bg-[#F3EEE6] hover:text-stone-900 dark:text-stone-200 dark:hover:bg-white/10 dark:hover:text-white; }
+  .dashboard-amount { @apply mt-1.5 xl:mt-2 text-2xl lg:text-xl xl:text-[22px] font-extrabold tracking-tight text-stone-900 tabular-nums dark:text-stone-100 truncate; }
+  .card-copy { @apply mt-0.5 text-[11px] leading-snug text-stone-500 dark:text-stone-400; }
+  .status-good, .status-danger { @apply rounded-full px-2.5 py-0.5 text-[10px] font-bold normal-case tracking-normal shrink-0; }
   .status-good { @apply bg-[#E7F0E7] text-[#3F6244] dark:bg-[#263C2B] dark:text-[#B5D8B8]; }
   .status-danger { @apply bg-[#F7E4DD] text-[#9D4530] dark:bg-[#4A2720] dark:text-[#F3B5A4]; }
   .dashboard-meter { @apply mt-2.5 h-1.5 overflow-hidden rounded-full bg-[#EEE8DD] dark:bg-stone-800; }
   .dashboard-meter i { @apply block h-full rounded-full bg-[#f0b937] transition-all duration-500; }
-  .dashboard-link { @apply mt-1.5 xl:mt-2 inline-flex items-center gap-1 rounded-lg px-2 py-0.5 -ml-2 text-[11px] font-bold text-stone-800 transition-colors hover:bg-[#F3EEE6] dark:text-stone-100 dark:hover:bg-stone-800; }
-  .wallet-list-mini { @apply mt-1.5 xl:mt-2 grid gap-0.5 text-[10px] text-stone-500 dark:text-stone-400; }
+  .dashboard-link { @apply mt-2 inline-flex items-center gap-1 rounded-lg px-2.5 py-1 -ml-2 text-xs font-bold text-stone-800 transition-colors hover:bg-[#F3EEE6] dark:text-stone-100 dark:hover:bg-white/10; }
+  .wallet-list-mini { @apply mt-2 grid gap-1 text-[11px] text-stone-500 dark:text-stone-400; }
   .wallet-list-mini span { @apply flex justify-between gap-2 truncate; }
-  .wallet-list-mini b { @apply font-semibold text-stone-700 dark:text-stone-200; }
-  .progress-copy { @apply mt-1 text-[10px] xl:text-[10.5px] font-semibold text-[#3F6244] dark:text-[#B5D8B8]; }
-  .dashboard-list { @apply mt-1.5 xl:mt-2 grid gap-1; }
-  .task-row { @apply grid grid-cols-[auto_1fr_auto] items-center gap-2 rounded-xl border border-stone-200/80 bg-[#fffcf9] px-2.5 py-1.5 dark:border-white/[0.08] dark:bg-[#181818] shadow-[0_1px_3px_rgba(0,0,0,0.03)] transition-colors; }
-  .task-row > button:first-child { @apply text-stone-400 hover:text-[#59715A]; }
+  .wallet-list-mini b { @apply font-semibold text-stone-700 dark:text-stone-200 tabular-nums; }
+  .progress-copy { @apply mt-1 text-[11px] font-semibold text-[#3F6244] dark:text-[#B5D8B8]; }
+  .dashboard-list { @apply mt-2 grid gap-1.5; }
+  .task-row { @apply grid grid-cols-[auto_1fr_auto] items-center gap-2 rounded-xl border border-stone-200/80 bg-[#fffcf9] px-2.5 py-2 dark:border-white/[0.08] dark:bg-[#181818] shadow-[0_1px_3px_rgba(0,0,0,0.03)] transition-colors; }
+  .task-row > button:first-child { @apply text-stone-400 hover:text-[#59715A] p-1 -m-1; }
   .task-title { @apply min-w-0 text-left; }
-  .task-title b, .bill-row b { @apply block truncate text-[10.5px] font-bold text-stone-800 dark:text-stone-100; }
-  .task-title small, .bill-row small { @apply block truncate text-[9.5px] text-stone-500 dark:text-stone-400; }
-  .priority { @apply rounded-full px-1.5 py-0.5 text-[9px] font-bold; }
-  .priority-high { @apply bg-[#F7E4DD] text-[#9D4530]; }
-  .priority-med { @apply bg-[#F4E8C9] text-[#87651C]; }
-  .priority-low { @apply bg-[#E7F0E7] text-[#3F6244]; }
-  .bill-row { @apply flex w-full items-center justify-between gap-3 rounded-xl border border-stone-200/80 bg-[#fffcf9] px-2.5 py-1.5 text-left hover:bg-[#fff5dd] dark:border-white/[0.08] dark:bg-[#181818] dark:hover:bg-[#202020] shadow-[0_1px_3px_rgba(0,0,0,0.03)] transition-colors; }
+  .task-title b, .bill-row b { @apply block truncate text-xs font-bold text-stone-800 dark:text-stone-100; }
+  .task-title small, .bill-row small { @apply block truncate text-[10px] text-stone-500 dark:text-stone-400; }
+  .priority { @apply rounded-full px-2 py-0.5 text-[10px] font-bold shrink-0; }
+  .priority-high { @apply bg-[#F7E4DD] text-[#9D4530] dark:bg-[#4A2720] dark:text-[#F3B5A4]; }
+  .priority-med { @apply bg-[#F4E8C9] text-[#87651C] dark:bg-[#3D2C17] dark:text-[#FBBF24]; }
+  .priority-low { @apply bg-[#E7F0E7] text-[#3F6244] dark:bg-[#263C2B] dark:text-[#B5D8B8]; }
+  .bill-row { @apply flex w-full items-center justify-between gap-3 rounded-xl border border-stone-200/80 bg-[#fffcf9] px-3 py-2 text-left hover:bg-[#fff5dd] dark:border-white/[0.08] dark:bg-[#181818] dark:hover:bg-[#202020] shadow-[0_1px_3px_rgba(0,0,0,0.03)] transition-colors; }
   .bill-row > span { @apply min-w-0; }
-  .bill-row strong { @apply shrink-0 text-[10.5px] font-extrabold text-stone-800 dark:text-stone-100; }
-  .note-preview { @apply mt-2 xl:mt-2.5 flex w-full gap-2.5 text-left; }
-  .note-preview > span { @apply flex h-8 w-8 shrink-0 items-center justify-center rounded-xl bg-[#E7F0E7] text-sm; }
+  .bill-row strong { @apply shrink-0 text-xs font-extrabold text-stone-800 dark:text-stone-100 tabular-nums; }
+  .note-preview { @apply mt-2 flex w-full gap-2.5 text-left; }
+  .note-preview > span { @apply flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-[#E7F0E7] dark:bg-[#263C2B] text-sm; }
   .note-preview h2 { @apply mt-0; }
-  .note-preview p { @apply mt-0.5 line-clamp-2 xl:line-clamp-3 text-[10.5px] leading-snug text-stone-500 dark:text-stone-400; }
-  .empty-mini { @apply mt-3 text-center text-[10.5px] text-stone-500; }
-  .empty-mini button { @apply mt-1.5 rounded-lg px-2 py-0.5 font-bold text-stone-800 transition-colors hover:bg-[#F3EEE6] dark:text-stone-100 dark:hover:bg-stone-800; }
+  .note-preview p { @apply mt-0.5 line-clamp-2 xl:line-clamp-3 text-xs leading-snug text-stone-500 dark:text-stone-400; }
+  .empty-mini { @apply mt-3 text-center text-xs text-stone-500 dark:text-stone-400; }
+  .empty-mini button { @apply mt-1.5 rounded-lg px-2.5 py-1 font-bold text-stone-800 transition-colors hover:bg-[#F3EEE6] dark:text-stone-100 dark:hover:bg-white/10; }
   .dashboard-column-title { @apply flex items-center justify-between px-1 text-xs font-extrabold text-stone-800 dark:text-stone-100; }
-  .dashboard-column-title > button { @apply inline-flex items-center gap-1 rounded-lg px-2 py-0.5 text-[10px] font-bold text-stone-500 transition-colors hover:bg-[#F3EEE6] hover:text-stone-900 dark:hover:bg-stone-800 dark:hover:text-stone-100; }
+  .dashboard-column-title > button { @apply inline-flex items-center gap-1 rounded-lg px-2.5 py-1 text-[11px] font-bold text-stone-600 dark:text-stone-300 transition-colors hover:bg-[#F3EEE6] hover:text-stone-900 dark:hover:bg-white/10 dark:hover:text-white; }
   .dashboard-shortcuts { @apply flex flex-col; }
   .shortcut-tile {
-    @apply flex items-center justify-between gap-3 py-2 px-3 xl:py-2.5 xl:px-3 rounded-2xl bg-[#FAF7F2] dark:bg-[#1a1a1e] hover:bg-white dark:hover:bg-[#222228] border border-stone-200/90 dark:border-white/[0.09] shadow-[0_2px_5px_rgba(0,0,0,0.03)] hover:shadow-[0_6px_16px_rgba(0,0,0,0.07)] hover:border-stone-300 dark:hover:border-stone-600 hover:-translate-y-0.5 active:translate-y-0 active:scale-[0.99] transition-all text-left cursor-pointer;
+    @apply flex items-center justify-between gap-3 py-2.5 px-3 rounded-2xl bg-[#FAF7F2] dark:bg-[#1a1a1e] hover:bg-white dark:hover:bg-[#222228] border border-stone-200/90 dark:border-white/[0.09] shadow-[0_2px_5px_rgba(0,0,0,0.03)] hover:shadow-[0_6px_16px_rgba(0,0,0,0.07)] hover:border-stone-300 dark:hover:border-stone-600 hover:-translate-y-0.5 active:translate-y-0 active:scale-[0.99] transition-all text-left cursor-pointer;
   }
   .shortcut-icon { @apply flex h-8 w-8 xl:h-9 xl:w-9 shrink-0 items-center justify-center rounded-xl shadow-xs; }
   .shortcut-text { @apply flex flex-col min-w-0; }
-  .shortcut-title { @apply truncate text-[11.5px] xl:text-[12.5px] font-extrabold text-stone-900 dark:text-stone-100; }
-  .shortcut-sub { @apply truncate text-[10px] text-stone-500 dark:text-stone-400 font-medium; }
+  .shortcut-title { @apply truncate text-xs xl:text-[12.5px] font-extrabold text-stone-900 dark:text-stone-100; }
+  .shortcut-sub { @apply truncate text-[10.5px] text-stone-500 dark:text-stone-400 font-medium; }
 
   @media (max-width: 1023px) {
-    .dashboard-screen { @apply h-auto overflow-visible; }
     .dashboard-grid { @apply grid-cols-1 md:grid-cols-2; }
     .dashboard-left-rail, .dashboard-middle-rail, .dashboard-right-rail { @apply grid-rows-none; }
     .dashboard-middle-rail { @apply md:col-span-2; }
-    .dashboard-card { @apply min-h-[180px]; }
   }
-}
 
-@layer components { .calendar-grid, .calendar-day, [data-calendar] { outline: none; } .dashboard-card, .lisso-card { outline: none; } }
-
-@layer components {
-  /* Warm FandT finance palette: keep finance screens consistent with the rest of the app. */
-  .finance-screen button.bg-emerald-400, .finance-screen button.bg-emerald-500,
-  .finance-screen a.bg-emerald-400, .finance-screen .bg-emerald-400 { background-color: #26231f !important; color: #fffaf3 !important; }
-  .finance-screen .hover\:bg-emerald-300:hover, .finance-screen .hover\:bg-emerald-100:hover { background-color: #d8c9b8 !important; color: #26231f !important; }
-  .finance-screen .text-emerald-400, .finance-screen .text-emerald-300, .finance-screen .text-emerald-600 { color: #6f6254 !important; }
-  .finance-screen .bg-emerald-50, .finance-screen .bg-emerald-100 { background-color: #eee5da !important; }
-  .finance-screen .border-emerald-500\/40, .finance-screen .border-emerald-500\/30 { border-color: #d8c9b8 !important; }
-  .finance-screen .bg-slate-900\/90 { background-color: rgba(38,35,31,.96) !important; }
-  .dashboard-link:hover, .card-kicker > button:hover, .dashboard-column-title > button:hover { background-color: #e9ddcf !important; color: #3b332b !important; }
-  .dashboard-screen { min-height: 0; }
   @media (min-width: 1024px) {
     .dashboard-screen {
       height: 100%;
@@ -189,4 +180,9 @@
       overflow: hidden;
     }
   }
+}
+
+@layer components {
+  .calendar-grid, .calendar-day, [data-calendar] { outline: none; }
+  .dashboard-card, .lisso-card { outline: none; }
 }

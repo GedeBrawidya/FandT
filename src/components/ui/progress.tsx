@@ -8,16 +8,17 @@ interface ProgressProps extends HTMLAttributes<HTMLDivElement> {
 }
 
 const Progress = forwardRef<HTMLDivElement, ProgressProps>(
-  ({ className, value = 0, max = 100, color = 'bg-emerald-400', ...props }, ref) => {
-    const pct = Math.min(100, Math.max(0, (value / max) * 100))
+  ({ className, value = 0, max = 100, color = 'bg-stone-900 dark:bg-stone-100', ...props }, ref) => {
+    const safeMax = max > 0 ? max : 100
+    const pct = Math.min(100, Math.max(0, (value / safeMax) * 100))
     return (
       <div
         ref={ref}
         role="progressbar"
         aria-valuenow={value}
         aria-valuemin={0}
-        aria-valuemax={max}
-        className={cn('h-2 w-full overflow-hidden rounded-full bg-white/10', className)}
+        aria-valuemax={safeMax}
+        className={cn('h-2 w-full overflow-hidden rounded-full bg-stone-200/80 dark:bg-white/10', className)}
         {...props}
       >
         <div
@@ -26,7 +27,7 @@ const Progress = forwardRef<HTMLDivElement, ProgressProps>(
         />
       </div>
     )
-  }
+  },
 )
 Progress.displayName = 'Progress'
 

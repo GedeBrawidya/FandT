@@ -11,6 +11,8 @@ import {
   type TaskFilter,
 } from '@/features/tasks/api/tasks'
 import type { Task } from '@/types/database'
+import { toast } from '@/components/ui/use-toast'
+import { getFriendlyErrorMessage } from '@/lib/errors'
 
 export function useTasks(filter?: TaskFilter) {
   return useQuery({
@@ -33,6 +35,18 @@ export function useCreateTask() {
     mutationFn: createTask,
     onSuccess: () => {
       qc.invalidateQueries({ queryKey: ['tasks'] })
+      toast({
+        title: 'Tugas ditambahkan',
+        description: 'Tugas baru masuk ke daftar prioritasmu.',
+        variant: 'success',
+      })
+    },
+    onError: (err) => {
+      toast({
+        title: 'Gagal menambahkan tugas',
+        description: getFriendlyErrorMessage(err),
+        variant: 'destructive',
+      })
     },
   })
 }
@@ -44,6 +58,17 @@ export function useUpdateTask() {
     onSuccess: (_, { id }) => {
       qc.invalidateQueries({ queryKey: ['tasks'] })
       qc.invalidateQueries({ queryKey: ['task', id] })
+      toast({
+        title: 'Tugas diperbarui',
+        variant: 'success',
+      })
+    },
+    onError: (err) => {
+      toast({
+        title: 'Gagal memperbarui tugas',
+        description: getFriendlyErrorMessage(err),
+        variant: 'destructive',
+      })
     },
   })
 }
@@ -52,8 +77,20 @@ export function useDeleteTask() {
   const qc = useQueryClient()
   return useMutation({
     mutationFn: (id: string) => deleteTask(id),
-    onSuccess: () => {
+    onSuccess: (_, id) => {
       qc.invalidateQueries({ queryKey: ['tasks'] })
+      qc.invalidateQueries({ queryKey: ['task', id] })
+      toast({
+        title: 'Tugas dihapus',
+        variant: 'default',
+      })
+    },
+    onError: (err) => {
+      toast({
+        title: 'Gagal menghapus tugas',
+        description: getFriendlyErrorMessage(err),
+        variant: 'destructive',
+      })
     },
   })
 }
@@ -65,8 +102,23 @@ export function useToggleTaskStatus() {
       const completed_at = status === 'done' ? new Date().toISOString() : null
       return updateTask(id, { status, completed_at })
     },
-    onSuccess: () => {
+    onSuccess: (_, { id, status }) => {
       qc.invalidateQueries({ queryKey: ['tasks'] })
+      qc.invalidateQueries({ queryKey: ['task', id] })
+      if (status === 'done') {
+        toast({
+          title: 'Tugas selesai!',
+          variant: 'success',
+          duration: 2000,
+        })
+      }
+    },
+    onError: (err) => {
+      toast({
+        title: 'Gagal mengubah status tugas',
+        description: getFriendlyErrorMessage(err),
+        variant: 'destructive',
+      })
     },
   })
 }
@@ -79,6 +131,18 @@ export function useCreateSubtask() {
     onSuccess: (_, { taskId }) => {
       qc.invalidateQueries({ queryKey: ['task', taskId] })
       qc.invalidateQueries({ queryKey: ['tasks'] })
+      toast({
+        title: 'Subtugas ditambahkan',
+        variant: 'success',
+        duration: 2000,
+      })
+    },
+    onError: (err) => {
+      toast({
+        title: 'Gagal menambahkan subtugas',
+        description: getFriendlyErrorMessage(err),
+        variant: 'destructive',
+      })
     },
   })
 }
@@ -86,10 +150,18 @@ export function useCreateSubtask() {
 export function useToggleSubtask() {
   const qc = useQueryClient()
   return useMutation({
-    mutationFn: ({ id, isDone, taskId }: { id: string; isDone: boolean; taskId: string }) =>
+    mutationFn: ({ id, isDone }: { id: string; isDone: boolean; taskId: string }) =>
       toggleSubtask(id, isDone),
-    onSuccess: () => {
+    onSuccess: (_, { taskId }) => {
       qc.invalidateQueries({ queryKey: ['tasks'] })
+      qc.invalidateQueries({ queryKey: ['task', taskId] })
+    },
+    onError: (err) => {
+      toast({
+        title: 'Gagal memperbarui subtugas',
+        description: getFriendlyErrorMessage(err),
+        variant: 'destructive',
+      })
     },
   })
 }
@@ -97,9 +169,22 @@ export function useToggleSubtask() {
 export function useDeleteSubtask() {
   const qc = useQueryClient()
   return useMutation({
-    mutationFn: ({ id, taskId }: { id: string; taskId: string }) => deleteSubtask(id),
-    onSuccess: () => {
+    mutationFn: ({ id }: { id: string; taskId: string }) => deleteSubtask(id),
+    onSuccess: (_, { taskId }) => {
       qc.invalidateQueries({ queryKey: ['tasks'] })
+      qc.invalidateQueries({ queryKey: ['task', taskId] })
+      toast({
+        title: 'Subtugas dihapus',
+        variant: 'default',
+        duration: 2000,
+      })
+    },
+    onError: (err) => {
+      toast({
+        title: 'Gagal menghapus subtugas',
+        description: getFriendlyErrorMessage(err),
+        variant: 'destructive',
+      })
     },
   })
 }

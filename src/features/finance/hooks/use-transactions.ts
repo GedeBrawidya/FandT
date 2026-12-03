@@ -10,6 +10,7 @@ import {
 } from '@/features/finance/api/transactions'
 import type { TransactionInsert } from '@/types/database'
 import { toast } from '@/components/ui/use-toast'
+import { getFriendlyErrorMessage } from '@/lib/errors'
 
 export function useTransactions(filters: TransactionFilters = {}) {
   return useQuery({
@@ -38,17 +39,17 @@ export function useCreateTransaction() {
       qc.invalidateQueries({ queryKey: ['daily-allowance'] })
       qc.invalidateQueries({ queryKey: ['wallet-balances'] })
       toast({
-        title: 'Transaction recorded successfully',
-        description: 'Record has been added to history.',
+        title: 'Transaksi dicatat',
+        description: 'Riwayat keuangan berhasil diperbarui.',
         variant: 'success',
       })
     },
-    onError: (err: any) => {
+    onError: (err) => {
       qc.invalidateQueries({ queryKey: ['transactions', 'today'] })
       qc.invalidateQueries({ queryKey: ['daily-allowance'] })
       toast({
-        title: 'Failed to record transaction',
-        description: err?.message || 'An error occurred while saving transaction.',
+        title: 'Gagal mencatat transaksi',
+        description: getFriendlyErrorMessage(err),
         variant: 'destructive',
       })
     },
@@ -64,15 +65,15 @@ export function useSoftDeleteTransaction() {
       qc.invalidateQueries({ queryKey: ['daily-allowance'] })
       qc.invalidateQueries({ queryKey: ['wallet-balances'] })
       toast({
-        title: 'Transaction deleted',
-        description: 'Transaction record removed.',
+        title: 'Transaksi dihapus',
+        description: 'Catatan transaksi berhasil dipindahkan.',
         variant: 'default',
       })
     },
-    onError: (err: any) => {
+    onError: (err) => {
       toast({
-        title: 'Failed to delete transaction',
-        description: err?.message || 'An error occurred.',
+        title: 'Gagal menghapus transaksi',
+        description: getFriendlyErrorMessage(err),
         variant: 'destructive',
       })
     },
@@ -88,9 +89,16 @@ export function useUndoDeleteTransaction() {
       qc.invalidateQueries({ queryKey: ['daily-allowance'] })
       qc.invalidateQueries({ queryKey: ['wallet-balances'] })
       toast({
-        title: 'Transaction restored',
-        description: 'Transaction record has been restored.',
+        title: 'Transaksi dipulihkan',
+        description: 'Catatan transaksi dikembalikan ke daftar.',
         variant: 'success',
+      })
+    },
+    onError: (err) => {
+      toast({
+        title: 'Gagal memulihkan transaksi',
+        description: getFriendlyErrorMessage(err),
+        variant: 'destructive',
       })
     },
   })
@@ -106,15 +114,15 @@ export function useUpdateTransaction() {
       qc.invalidateQueries({ queryKey: ['daily-allowance'] })
       qc.invalidateQueries({ queryKey: ['wallet-balances'] })
       toast({
-        title: 'Transaction updated successfully',
-        description: 'Transaction changes saved.',
+        title: 'Transaksi diperbarui',
+        description: 'Perubahan transaksi berhasil disimpan.',
         variant: 'success',
       })
     },
-    onError: (err: any) => {
+    onError: (err) => {
       toast({
-        title: 'Failed to update transaction',
-        description: err?.message || 'An error occurred.',
+        title: 'Gagal memperbarui transaksi',
+        description: getFriendlyErrorMessage(err),
         variant: 'destructive',
       })
     },

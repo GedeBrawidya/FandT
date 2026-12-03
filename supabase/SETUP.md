@@ -86,8 +86,16 @@ Salin seluruh isi `supabase/migrations/0002_rpc.sql` ke SQL Editor, lalu klik **
 
 Salin seluruh isi `supabase/migrations/0003_seed_defaults.sql` ke SQL Editor, lalu klik **Run**.
 
+### Migrasi 4 — Perbaikan Trigger OAuth (jika diperlukan)
+
+Salin seluruh isi `supabase/migrations/0004_fix_oauth_trigger.sql` ke SQL Editor, lalu klik **Run**.
+
+### Migrasi 5 — Sinkronisasi Notes, Kolom Daily Cap & Hardening FK
+
+Salin seluruh isi `supabase/migrations/0005_improvements.sql` ke SQL Editor, lalu klik **Run**.
+
 > [!IMPORTANT]
-> Urutan harus **0001 → 0002 → 0003**. Migrasi berikutnya bergantung pada tabel yang dibuat sebelumnya.
+> Urutan harus **0001 → 0002 → 0003 → 0004 → 0005**. Migrasi berikutnya bergantung pada tabel yang dibuat sebelumnya.
 
 ---
 
