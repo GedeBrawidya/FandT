@@ -7,7 +7,6 @@ import { getFriendlyErrorMessage } from '@/lib/errors'
 import { useTheme } from '@/lib/theme'
 import {
   AlertCircle,
-  Sparkles,
   Loader2,
   Sun,
   Moon,
@@ -31,7 +30,7 @@ function readInitialUrlError(): string | null {
 }
 
 export function LoginPage() {
-  const { session, loading, authError, clearAuthError, signInWithGoogle, signInDemo } = useAuth()
+  const { session, loading, authError, clearAuthError, signInWithGoogle } = useAuth()
   const { theme, toggleTheme } = useTheme()
   const navigate = useNavigate()
 
@@ -86,15 +85,8 @@ export function LoginPage() {
     }
   }
 
-  const handleSignInDemo = () => {
-    setErrorMessage(null)
-    clearAuthError()
-    signInDemo('Tamu')
-    navigate('/', { replace: true })
-  }
-
   return (
-    <div className="relative min-h-dvh flex items-center justify-center p-4 sm:p-6 pt-[max(1rem,env(safe-area-inset-top))] pb-[max(1rem,env(safe-area-inset-bottom))] overflow-hidden bg-[#F6F1E8] dark:bg-[#090A0D] text-stone-900 dark:text-stone-100 transition-colors duration-300">
+    <div className="relative min-h-dvh flex flex-col items-center justify-between sm:justify-center px-5 pt-[max(1rem,env(safe-area-inset-top))] pb-[max(1.5rem,env(safe-area-inset-bottom))] sm:p-6 overflow-hidden bg-[#F6F1E8] dark:bg-[#090A0D] text-stone-900 dark:text-stone-100 transition-colors duration-300">
       {/* Atmospheric Background */}
       <div className="pointer-events-none absolute inset-0 overflow-hidden">
         <div className="hidden dark:block absolute -top-40 left-1/2 -translate-x-1/2 h-[520px] w-[860px] rounded-full bg-gradient-to-r from-violet-600/25 via-rose-500/25 to-amber-500/20 blur-[130px] opacity-75" />
@@ -104,28 +96,28 @@ export function LoginPage() {
         <div className="dark:hidden absolute -bottom-32 right-0 h-[420px] w-[500px] rounded-full bg-gradient-to-tl from-emerald-100/40 to-transparent blur-[100px]" />
       </div>
 
-      {/* Theme toggle */}
-      <div className="absolute top-[max(1.25rem,env(safe-area-inset-top))] right-4 sm:right-6 z-20">
+      {/* Theme toggle: inline top row on mobile so never clipped, top-right corner on desktop */}
+      <div className="relative z-20 w-full max-w-[380px] sm:max-w-none flex justify-end sm:absolute sm:top-6 sm:right-6 sm:w-auto pt-1 sm:pt-0">
         <button
           type="button"
           onClick={toggleTheme}
           aria-label="Ganti tema tampilan"
-          className="h-11 w-11 rounded-full bg-white/80 dark:bg-[#18191D]/80 backdrop-blur-xl shadow-lisso border border-white/70 dark:border-white/[0.12] flex items-center justify-center text-stone-700 dark:text-stone-300 hover:scale-105 active:scale-95 transition-all"
+          className="h-10 w-10 sm:h-11 sm:w-11 rounded-full bg-white/80 dark:bg-[#18191D]/80 backdrop-blur-xl shadow-lisso border border-white/70 dark:border-white/[0.12] flex items-center justify-center text-stone-700 dark:text-stone-300 hover:scale-105 active:scale-95 transition-all"
           title={`Ganti ke mode ${theme === 'light' ? 'gelap' : 'terang'}`}
         >
-          {theme === 'light' ? <Moon size={18} /> : <Sun size={18} />}
+          {theme === 'light' ? <Moon size={17} /> : <Sun size={17} />}
         </button>
       </div>
 
       {/* Glass Login Card */}
-      <div className="relative z-10 w-full max-w-[400px] rounded-[32px] bg-white/85 dark:bg-[#131418]/85 backdrop-blur-2xl border border-white/80 dark:border-white/[0.14] shadow-[0_24px_60px_-12px_rgba(40,30,20,0.14),inset_0_1px_0_rgba(255,255,255,0.65)] dark:shadow-[0_28px_70px_rgba(0,0,0,0.75),inset_0_1px_0_rgba(255,255,255,0.08)] p-6 sm:p-9 flex flex-col items-center text-center gap-5 sm:gap-6 transition-all">
+      <div className="relative z-10 w-full max-w-[380px] sm:max-w-[400px] my-auto rounded-[28px] sm:rounded-[32px] bg-white/85 dark:bg-[#131418]/85 backdrop-blur-2xl border border-white/80 dark:border-white/[0.14] shadow-[0_24px_60px_-12px_rgba(40,30,20,0.14),inset_0_1px_0_rgba(255,255,255,0.65)] dark:shadow-[0_28px_70px_rgba(0,0,0,0.75),inset_0_1px_0_rgba(255,255,255,0.08)] px-5 py-7 sm:p-9 flex flex-col items-center text-center gap-5 transition-all">
         <FandtLogo size="lg" />
 
-        <div className="space-y-1.5">
-          <h1 className="text-2xl sm:text-[26px] font-extrabold tracking-tight text-stone-900 dark:text-stone-100">
+        <div className="space-y-2">
+          <h1 className="text-[22px] sm:text-[26px] font-extrabold tracking-tight text-stone-900 dark:text-stone-100">
             Masuk ke FandT
           </h1>
-          <p className="text-xs sm:text-[13px] text-stone-500 dark:text-stone-400 leading-relaxed max-w-xs mx-auto">
+          <p className="text-[12.5px] sm:text-[13px] text-stone-500 dark:text-stone-400 leading-relaxed max-w-[270px] sm:max-w-xs mx-auto">
             Ruang pribadi all-in-one untuk keuangan, tugas, agenda kalender, dan wishlist impianmu.
           </p>
         </div>
@@ -137,12 +129,12 @@ export function LoginPage() {
           </div>
         )}
 
-        <div className="w-full flex flex-col gap-3 pt-1">
+        <div className="w-full pt-1">
           <button
             type="button"
             onClick={handleSignInGoogle}
             disabled={googleLoading}
-            className="w-full min-h-[48px] flex items-center justify-center gap-3 rounded-2xl bg-white dark:bg-[#1C1E24] hover:bg-stone-50 dark:hover:bg-[#252830] border border-stone-200/90 dark:border-white/[0.12] shadow-[0_4px_16px_rgba(0,0,0,0.06)] px-5 py-3.5 text-sm font-bold text-stone-900 dark:text-stone-100 transition-all hover:shadow-lg hover:-translate-y-0.5 active:translate-y-0 active:scale-[0.99] disabled:opacity-60"
+            className="w-full min-h-[50px] flex items-center justify-center gap-3 rounded-2xl bg-white dark:bg-[#1C1E24] hover:bg-stone-50 dark:hover:bg-[#252830] border border-stone-200/90 dark:border-white/[0.12] shadow-[0_4px_16px_rgba(0,0,0,0.06)] px-5 py-3.5 text-sm font-bold text-stone-900 dark:text-stone-100 transition-all hover:shadow-lg hover:-translate-y-0.5 active:translate-y-0 active:scale-[0.99] disabled:opacity-60"
           >
             {googleLoading ? (
               <>
@@ -156,23 +148,16 @@ export function LoginPage() {
               </>
             )}
           </button>
-
-          <button
-            type="button"
-            onClick={handleSignInDemo}
-            className="w-full min-h-[44px] flex items-center justify-center gap-2 rounded-2xl bg-stone-100/90 dark:bg-[#1A1C22]/80 hover:bg-stone-200/80 dark:hover:bg-[#23252C] border border-stone-200/70 dark:border-white/[0.06] py-3 px-4 text-xs font-bold text-stone-600 dark:text-stone-300 transition-all active:scale-[0.99]"
-            title="Coba aplikasi langsung dengan data contoh di perangkat ini"
-          >
-            <Sparkles size={14} className="text-amber-500" />
-            <span>Coba Mode Demo (Data Contoh)</span>
-          </button>
         </div>
 
-        <div className="pt-2 border-t border-stone-200/60 dark:border-white/[0.06] w-full flex items-center justify-center gap-1.5 text-[11px] text-stone-500 dark:text-stone-400">
+        <div className="pt-3 border-t border-stone-200/60 dark:border-white/[0.06] w-full flex items-center justify-center gap-1.5 text-[11px] leading-snug text-stone-500 dark:text-stone-400">
           <ShieldCheck size={14} className="text-emerald-500 shrink-0" />
-          <span>Akun Google baru otomatis mendapat workspace kosong & bersih</span>
+          <span>Akun Google baru otomatis mendapat workspace bersih</span>
         </div>
       </div>
+
+      {/* Bottom spacer for optical centering on mobile */}
+      <div className="h-6 sm:hidden" aria-hidden="true" />
     </div>
   )
 }
