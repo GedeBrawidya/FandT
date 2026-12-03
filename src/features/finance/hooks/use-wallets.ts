@@ -1,5 +1,5 @@
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query'
-import { getWallets, getWalletBalances, createWallet, updateWallet, archiveWallet } from '@/features/finance/api/wallets'
+import { getWallets, getWalletBalances, createWallet, updateWallet, deleteWallet } from '@/features/finance/api/wallets'
 import type { WalletInsert } from '@/types/database'
 import { toast } from '@/components/ui/use-toast'
 import { getFriendlyErrorMessage } from '@/lib/errors'
@@ -65,22 +65,24 @@ export function useUpdateWallet() {
   })
 }
 
-export function useArchiveWallet() {
+export function useDeleteWallet() {
   const qc = useQueryClient()
   return useMutation({
-    mutationFn: (id: string) => archiveWallet(id),
+    mutationFn: (id: string) => deleteWallet(id),
     onSuccess: () => {
       qc.invalidateQueries({ queryKey: ['wallets'] })
       qc.invalidateQueries({ queryKey: ['wallet-balances'] })
+      qc.invalidateQueries({ queryKey: ['transactions'] })
+      qc.invalidateQueries({ queryKey: ['daily-allowance'] })
       toast({
-        title: 'Dompet diarsipkan',
-        description: 'Dompet tidak lagi dihitung dalam saldo aktif.',
+        title: 'Dompet dihapus',
+        description: 'Dompet berhasil dihapus secara permanen.',
         variant: 'default',
       })
     },
     onError: (err) => {
       toast({
-        title: 'Gagal mengarsipkan dompet',
+        title: 'Gagal menghapus dompet',
         description: getFriendlyErrorMessage(err),
         variant: 'destructive',
       })

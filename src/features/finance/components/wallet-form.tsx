@@ -5,6 +5,7 @@ import { z } from 'zod'
 import { Dialog, DialogHeader, DialogTitle } from '@/components/ui/dialog'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
+import { CurrencyInput } from '@/components/ui/currency-input'
 import { Label } from '@/components/ui/label'
 import { useCreateWallet, useUpdateWallet } from '@/features/finance/hooks/use-wallets'
 import type { Wallet } from '@/types/database'
@@ -153,7 +154,12 @@ export function WalletForm({ open, onClose, wallet }: WalletFormProps) {
 
         <div className="space-y-1.5">
           <Label htmlFor="initial-balance">Saldo Awal (Rp)</Label>
-          <Input id="initial-balance" type="number" min={0} placeholder="0" {...register('initial_balance')} />
+          <CurrencyInput
+            id="initial-balance"
+            placeholder="0"
+            value={watch('initial_balance')}
+            onValueChange={(val) => setValue('initial_balance', val, { shouldValidate: true, shouldDirty: true })}
+          />
           <p className="text-[11px] text-stone-500 dark:text-stone-400">
             Saldo saat ini dihitung otomatis dari Saldo Awal ditambah riwayat transaksi.
           </p>

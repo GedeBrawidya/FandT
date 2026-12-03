@@ -1,6 +1,7 @@
 import { useState, useEffect } from 'react'
 import { useWishlist } from '@/features/wishlist/hooks/use-wishlist'
 import { formatRupiah } from '@/lib/format'
+import { CurrencyInput } from '@/components/ui/currency-input'
 import type { WishlistItem } from '@/types/database'
 import { X } from 'lucide-react'
 
@@ -85,17 +86,15 @@ export function WishlistDepositDialog({ open, onClose, item }: WishlistDepositDi
 
         <form onSubmit={handleDeposit} className="space-y-4">
           <div>
-            <label className="text-xs font-bold text-stone-600 dark:text-stone-300 mb-1.5 block">
+            <label htmlFor="wishlist-deposit-amount" className="text-xs font-bold text-stone-600 dark:text-stone-300 mb-1.5 block">
               Nominal Setoran (Rp)
             </label>
-            <input
-              type="number"
-              required
-              min={1000}
-              placeholder="Contoh: 500000"
-              value={amount}
-              onChange={(e) => setAmount(e.target.value)}
-              className="w-full text-base sm:text-xs font-semibold h-11 px-3.5 rounded-2xl bg-stone-100 dark:bg-[#141414] text-stone-900 dark:text-stone-100 border border-stone-200/80 dark:border-white/[0.08] focus:outline-none"
+            <CurrencyInput
+              id="wishlist-deposit-amount"
+              placeholder="500.000"
+              value={Number(amount) || 0}
+              onValueChange={(val) => setAmount(val > 0 ? String(val) : '')}
+              className="text-base sm:text-xs font-semibold h-11 rounded-2xl bg-stone-100 dark:bg-[#141414] border-stone-200/80 dark:border-white/[0.08]"
             />
           </div>
 

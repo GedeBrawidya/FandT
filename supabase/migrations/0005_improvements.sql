@@ -62,6 +62,14 @@ begin
       foreign key (bill_id) references public.bills(id) on delete set null;
   end if;
 
+  -- recurring_incomes.wallet_id -> set null
+  if exists (select 1 from pg_constraint where conname = 'recurring_incomes_wallet_id_fkey') then
+    alter table public.recurring_incomes drop constraint recurring_incomes_wallet_id_fkey;
+  end if;
+  alter table public.recurring_incomes
+    add constraint recurring_incomes_wallet_id_fkey
+    foreign key (wallet_id) references public.wallets(id) on delete set null;
+
   -- tasks.category_id -> set null
   if exists (select 1 from pg_constraint where conname = 'tasks_category_id_fkey') then
     alter table public.tasks drop constraint tasks_category_id_fkey;

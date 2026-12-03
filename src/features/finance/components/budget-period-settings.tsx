@@ -1,7 +1,7 @@
 import { useState, useEffect } from 'react'
 import { Card } from '@/components/ui/card'
 import { Button } from '@/components/ui/button'
-import { Input } from '@/components/ui/input'
+import { CurrencyInput } from '@/components/ui/currency-input'
 import { Label } from '@/components/ui/label'
 import { Select } from '@/components/ui/select'
 import { Skeleton } from '@/components/ui/skeleton'
@@ -94,15 +94,10 @@ export function BudgetPeriodSettings() {
           <Label htmlFor="savings-target" className="flex items-center gap-1.5 font-semibold">
             <Target size={14} className="text-amber-500" /> Target Tabungan Periode (Rp)
           </Label>
-          <Input
+          <CurrencyInput
             id="savings-target"
-            type="number"
-            min="0"
-            value={savingsTarget}
-            onChange={(e) => setSavingsTarget(e.target.value)}
-            onBlur={() => {
-              if (savingsTarget.trim() === '') setSavingsTarget('0')
-            }}
+            value={Number(savingsTarget) || 0}
+            onValueChange={(val) => setSavingsTarget(String(val))}
             placeholder="0"
             className="text-base font-semibold"
           />

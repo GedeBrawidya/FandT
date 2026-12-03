@@ -421,14 +421,18 @@ export function saveMockWallet(
   return wallet
 }
 
-export function archiveMockWallet(id: string): void {
+export function deleteMockWallet(id: string): void {
   const state = loadAppState()
-  const wallet = state.wallets.find((item) => item.id === id)
-  if (wallet) {
-    wallet.is_archived = true
-    wallet.updated_at = new Date().toISOString()
-    saveAppState(state)
-  }
+  state.wallets = state.wallets.filter((item) => item.id !== id)
+  state.transactions = state.transactions.map((tx) => {
+    if (tx.wallet_id !== id && tx.to_wallet_id !== id) return tx
+    return {
+      ...tx,
+      wallet_id: tx.wallet_id === id ? null : tx.wallet_id,
+      to_wallet_id: tx.to_wallet_id === id ? null : tx.to_wallet_id,
+    }
+  })
+  saveAppState(state)
 }
 
 export const isUuid = (id: string): boolean =>

@@ -3,17 +3,17 @@ import { Card } from '@/components/ui/card'
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
 import { Skeleton } from '@/components/ui/skeleton'
-import { useWallets, useWalletBalances, useArchiveWallet } from '@/features/finance/hooks/use-wallets'
+import { useWallets, useWalletBalances, useDeleteWallet } from '@/features/finance/hooks/use-wallets'
 import { WalletForm } from '@/features/finance/components/wallet-form'
 import { formatRupiah } from '@/lib/format'
 import type { Wallet } from '@/types/database'
 import { confirmDialog } from '@/components/ui/confirm-dialog'
-import { Edit2, Archive, Wallet as WalletIcon, CreditCard, Smartphone, Plus } from 'lucide-react'
+import { Edit2, Trash2, Wallet as WalletIcon, CreditCard, Smartphone, Plus } from 'lucide-react'
 
 export function WalletList() {
   const { data: wallets = [], isLoading: loadingWallets } = useWallets()
   const { data: balances = [], isLoading: loadingBalances } = useWalletBalances()
-  const archiveMutation = useArchiveWallet()
+  const deleteMutation = useDeleteWallet()
 
   const [isFormOpen, setIsFormOpen] = useState(false)
   const [editingWallet, setEditingWallet] = useState<(Wallet & { balance?: number }) | null>(null)
@@ -35,17 +35,17 @@ export function WalletList() {
     setIsFormOpen(true)
   }
 
-  const handleArchive = async (id: string, name: string) => {
+  const handleDelete = async (id: string, name: string) => {
     const ok = await confirmDialog({
-      title: 'Arsipkan Dompet',
-      description: `Arsipkan dompet "${name}"? Dompet ini tidak akan dihitung lagi dalam total saldo aktif.`,
-      confirmText: 'Arsipkan',
+      title: 'Hapus Dompet',
+      description: `Hapus dompet "${name}" secara permanen? Riwayat transaksi yang sudah tercatat tetap tersimpan.`,
+      confirmText: 'Hapus',
       cancelText: 'Batal',
       variant: 'destructive',
     })
     if (!ok) return
     try {
-      await archiveMutation.mutateAsync(id)
+      await deleteMutation.mutateAsync(id)
     } catch {
       // handled by hook toast
     }
@@ -141,12 +141,13 @@ export function WalletList() {
                   </button>
                   <button
                     type="button"
-                    onClick={() => handleArchive(wallet.id, wallet.name)}
-                    aria-label={`Arsipkan ${wallet.name}`}
-                    className="h-9 w-9 rounded-lg flex items-center justify-center text-stone-400 hover:text-rose-600 dark:hover:text-rose-400 hover:bg-rose-50 dark:hover:bg-rose-950/30 transition-colors"
-                    title="Arsipkan Dompet"
+                    disabled={deleteMutation.isPending}
+                    onClick={() => handleDelete(wallet.id, wallet.name)}
+                    aria-label={`Hapus ${wallet.name}`}
+                    className="h-9 w-9 rounded-lg flex items-center justify-center text-stone-400 hover:text-rose-600 dark:hover:text-rose-400 hover:bg-rose-50 dark:hover:bg-rose-950/30 transition-colors disabled:opacity-50"
+                    title="Hapus Dompet"
                   >
-                    <Archive size={16} />
+                    <Trash2 size={16} />
                   </button>
                 </div>
               </Card>

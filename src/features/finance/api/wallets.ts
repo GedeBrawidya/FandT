@@ -1,7 +1,7 @@
 import { getApiContext } from '@/lib/supabase'
 import { getFriendlyErrorMessage } from '@/lib/errors'
 import type { Wallet, WalletBalance, WalletInsert } from '@/types/database'
-import { archiveMockWallet, getMockWallets, getMockWalletBalances, saveMockWallet } from '@/lib/mock-storage'
+import { deleteMockWallet, getMockWallets, getMockWalletBalances, saveMockWallet } from '@/lib/mock-storage'
 
 export async function getWallets(): Promise<Wallet[]> {
   const ctx = await getApiContext()
@@ -101,24 +101,57 @@ export async function updateWallet(
   return data as Wallet
 }
 
-export async function archiveWallet(id: string): Promise<void> {
+export async function deleteWallet(id: string): Promise<void> {
   const ctx = await getApiContext()
 
   if (ctx.mode === 'demo') {
-    archiveMockWallet(id)
+    deleteMockWallet(id)
     return
   }
   if (ctx.mode === 'unauthenticated') {
-    throw new Error('Kamu harus masuk terlebih dahulu untuk mengarsipkan dompet.')
+    throw new Error('Kamu harus masuk terlebih dahulu untuk menghapus dompet.')
+  }
+
+  const now = new Date().toISOString()
+
+  // Unlink foreign keys explicitly so deleting works even before DB migration 0005 is applied
+  const { error: txWalletErr } = await ctx.client
+    .from('transactions')
+    .update({ wallet_id: null, updated_at: now })
+    .eq('wallet_id', id)
+    .eq('user_id', ctx.user.id)
+
+  if (txWalletErr) {
+    throw new Error(getFriendlyErrorMessage(txWalletErr, 'Gagal melepaskan transaksi dompet.'))
+  }
+
+  const { error: txToWalletErr } = await ctx.client
+    .from('transactions')
+    .update({ to_wallet_id: null, updated_at: now })
+    .eq('to_wallet_id', id)
+    .eq('user_id', ctx.user.id)
+
+  if (txToWalletErr) {
+    throw new Error(getFriendlyErrorMessage(txToWalletErr, 'Gagal melepaskan riwayat transfer dompet.'))
+  }
+
+  const { error: recurringErr } = await ctx.client
+    .from('recurring_incomes')
+    .update({ wallet_id: null })
+    .eq('wallet_id', id)
+    .eq('user_id', ctx.user.id)
+
+  if (recurringErr) {
+    throw new Error(getFriendlyErrorMessage(recurringErr, 'Gagal melepaskan pemasukan rutin dompet.'))
   }
 
   const { error } = await ctx.client
     .from('wallets')
-    .update({ is_archived: true, updated_at: new Date().toISOString() })
+    .delete()
     .eq('id', id)
     .eq('user_id', ctx.user.id)
 
   if (error) {
-    throw new Error(getFriendlyErrorMessage(error, 'Gagal mengarsipkan dompet.'))
+    throw new Error(getFriendlyErrorMessage(error, 'Gagal menghapus dompet.'))
   }
 }

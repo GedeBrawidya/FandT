@@ -6,6 +6,7 @@ import { useWishlist } from '@/features/wishlist/hooks/use-wishlist'
 import { useTasks, useToggleTaskStatus } from '@/features/tasks/hooks/use-tasks'
 import { useNotes } from '@/features/notes/hooks/use-notes'
 import { NoteModal } from '@/features/notes/components/note-modal'
+import { CurrencyInput } from '@/components/ui/currency-input'
 import { formatRupiah } from '@/lib/format'
 import { toast } from '@/components/ui/use-toast'
 import { isToday, isPast } from 'date-fns'
@@ -331,33 +332,27 @@ export function ProductivityPage() {
             ) : (
               <form onSubmit={handleSaveBudgetTargets} className="space-y-3">
                 <div>
-                  <label className="text-[11px] font-bold text-stone-600 dark:text-stone-300 block mb-1">
+                  <label htmlFor="daily-cap-input" className="text-[11px] font-bold text-stone-600 dark:text-stone-300 block mb-1">
                     Batas Jatah Harian (Rp)
                   </label>
-                  <input
-                    type="number"
-                    min="0"
-                    value={dailyCapInput}
-                    onChange={(e) => setDailyCapInput(e.target.value)}
-                    onBlur={() => {
-                      if (dailyCapInput.trim() === '') setDailyCapInput('0')
-                    }}
-                    className="w-full text-base sm:text-xs font-bold h-10 px-3 rounded-xl bg-stone-100 dark:bg-stone-800 text-stone-900 dark:text-stone-100 border border-stone-200/80 dark:border-white/[0.08] focus:outline-none"
+                  <CurrencyInput
+                    id="daily-cap-input"
+                    placeholder="0"
+                    value={Number(dailyCapInput) || 0}
+                    onValueChange={(val) => setDailyCapInput(String(val))}
+                    className="text-base sm:text-xs font-bold h-10 rounded-xl bg-stone-100 dark:bg-stone-800 border-stone-200/80 dark:border-white/[0.08]"
                   />
                 </div>
                 <div>
-                  <label className="text-[11px] font-bold text-stone-600 dark:text-stone-300 block mb-1">
+                  <label htmlFor="savings-target-input" className="text-[11px] font-bold text-stone-600 dark:text-stone-300 block mb-1">
                     Target Tabungan Periode (Rp)
                   </label>
-                  <input
-                    type="number"
-                    min="0"
-                    value={savingsTargetInput}
-                    onChange={(e) => setSavingsTargetInput(e.target.value)}
-                    onBlur={() => {
-                      if (savingsTargetInput.trim() === '') setSavingsTargetInput('0')
-                    }}
-                    className="w-full text-base sm:text-xs font-bold h-10 px-3 rounded-xl bg-stone-100 dark:bg-stone-800 text-stone-900 dark:text-stone-100 border border-stone-200/80 dark:border-white/[0.08] focus:outline-none"
+                  <CurrencyInput
+                    id="savings-target-input"
+                    placeholder="0"
+                    value={Number(savingsTargetInput) || 0}
+                    onValueChange={(val) => setSavingsTargetInput(String(val))}
+                    className="text-base sm:text-xs font-bold h-10 rounded-xl bg-stone-100 dark:bg-stone-800 border-stone-200/80 dark:border-white/[0.08]"
                   />
                 </div>
                 <div className="flex items-center gap-2 pt-1">

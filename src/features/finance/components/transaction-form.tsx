@@ -5,6 +5,7 @@ import { z } from 'zod'
 import { Dialog, DialogHeader, DialogTitle } from '@/components/ui/dialog'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
+import { CurrencyInput } from '@/components/ui/currency-input'
 import { Label } from '@/components/ui/label'
 import { Select } from '@/components/ui/select'
 import { useCategories } from '@/features/finance/hooks/use-categories'
@@ -190,13 +191,12 @@ export function TransactionForm({ open, onClose, transaction }: TransactionFormP
         {/* Amount */}
         <div className="space-y-1.5">
           <Label htmlFor="tx-amount">Nominal (Rp)</Label>
-          <Input
+          <CurrencyInput
             id="tx-amount"
-            type="number"
-            min={1}
             placeholder="0"
             className="text-lg font-bold"
-            {...register('amount')}
+            value={watch('amount')}
+            onValueChange={(val) => setValue('amount', val, { shouldValidate: true, shouldDirty: true })}
           />
           {errors.amount && (
             <p className="text-xs font-medium text-rose-600 dark:text-rose-400">
