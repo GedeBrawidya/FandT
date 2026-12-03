@@ -8,9 +8,25 @@ import { queryClient } from '@/lib/query-client'
 import { toast } from '@/components/ui/use-toast'
 import '@/index.css'
 
+function isOAuthCallbackInProgress(): boolean {
+  if (typeof window === 'undefined') return false
+  const { hash, search } = window.location
+  return (
+    hash.includes('access_token=') ||
+    hash.includes('refresh_token=') ||
+    search.includes('code=')
+  )
+}
+
 const updateSW = registerSW({
   immediate: true,
+  onNeedReload() {
+    // Never interrupt an active Google OAuth redirect with a page reload
+    if (isOAuthCallbackInProgress()) return
+    window.location.reload()
+  },
   onNeedRefresh() {
+    if (isOAuthCallbackInProgress()) return
     toast({
       title: 'Pembaruan aplikasi tersedia',
       description: 'Memperbarui ke versi terbaru...',

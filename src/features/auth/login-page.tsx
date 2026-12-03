@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react'
 import { useNavigate } from 'react-router-dom'
 import { useAuth } from '@/app/auth'
+import { captureOAuthCallback } from '@/app/auth-helpers'
 import { FandtLogo } from '@/components/fandt-logo'
 import { getFriendlyErrorMessage } from '@/lib/errors'
 import { useTheme } from '@/lib/theme'
@@ -26,25 +27,18 @@ function GoogleIcon() {
 
 function readInitialUrlError(): string | null {
   if (typeof window === 'undefined') return null
-  const searchParams = new URLSearchParams(window.location.search)
-  const hashParams = new URLSearchParams(window.location.hash.replace(/^#/, ''))
-  const raw =
-    searchParams.get('error_description') ||
-    searchParams.get('error') ||
-    hashParams.get('error_description') ||
-    hashParams.get('error')
-  if (!raw) return null
-  const decoded = decodeURIComponent(raw.replace(/\+/g, ' '))
-  return getFriendlyErrorMessage(decoded, 'Gagal masuk dengan Google. Silakan coba kembali.')
+  return captureOAuthCallback(window.location.search, window.location.hash).urlError
 }
 
 export function LoginPage() {
-  const { session, loading, signInWithGoogle, signInDemo } = useAuth()
+  const { session, loading, authError, clearAuthError, signInWithGoogle, signInDemo } = useAuth()
   const { theme, toggleTheme } = useTheme()
   const navigate = useNavigate()
 
   const [googleLoading, setGoogleLoading] = useState(false)
   const [errorMessage, setErrorMessage] = useState<string | null>(() => readInitialUrlError())
+
+  const displayError = errorMessage || authError
 
   useEffect(() => {
     if (session) {
@@ -53,12 +47,18 @@ export function LoginPage() {
   }, [session, navigate])
 
   useEffect(() => {
+    if (authError) {
+      setGoogleLoading(false)
+    }
+  }, [authError])
+
+  useEffect(() => {
     if (typeof window !== 'undefined' && errorMessage) {
       window.history.replaceState(null, '', '/login')
     }
   }, [errorMessage])
 
-  if (loading && !errorMessage) {
+  if (loading && !displayError) {
     return (
       <div className="min-h-dvh flex flex-col items-center justify-center p-6 bg-[#F6F1E8] dark:bg-[#090A0D] text-stone-900 dark:text-stone-100 transition-colors">
         <div className="flex flex-col items-center gap-4 animate-in fade-in duration-300">
@@ -74,6 +74,7 @@ export function LoginPage() {
 
   const handleSignInGoogle = async () => {
     setErrorMessage(null)
+    clearAuthError()
     setGoogleLoading(true)
     try {
       await signInWithGoogle()
@@ -86,6 +87,8 @@ export function LoginPage() {
   }
 
   const handleSignInDemo = () => {
+    setErrorMessage(null)
+    clearAuthError()
     signInDemo('Tamu')
     navigate('/', { replace: true })
   }
@@ -127,10 +130,10 @@ export function LoginPage() {
           </p>
         </div>
 
-        {errorMessage && (
+        {displayError && (
           <div className="w-full rounded-2xl bg-rose-50/90 dark:bg-rose-950/40 border border-rose-200 dark:border-rose-900/60 p-3.5 text-xs text-rose-700 dark:text-rose-300 text-left flex items-start gap-2.5 animate-in fade-in duration-200">
             <AlertCircle size={16} className="shrink-0 mt-0.5 text-rose-600 dark:text-rose-400" />
-            <p className="text-xs leading-relaxed font-medium">{errorMessage}</p>
+            <p className="text-xs leading-relaxed font-medium">{displayError}</p>
           </div>
         )}
 

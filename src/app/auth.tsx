@@ -3,17 +3,14 @@ import type { Session, User } from '@supabase/supabase-js'
 import { DEMO_STORAGE_KEY, SUPABASE_AUTH_STORAGE_KEY, supabase } from '@/lib/supabase'
 import { persistentAuthStorage } from '@/lib/persistent-storage'
 import { queryClient } from '@/lib/query-client'
+import { getFriendlyErrorMessage } from '@/lib/errors'
+import {
+  captureOAuthCallback,
+  isReusableSession,
+  isRetryableAuthError,
+} from '@/app/auth-helpers'
 
 const AUTH_SESSION_KEY = 'fandt_auth_session'
-
-function isReusableSession(candidate: unknown): candidate is Session {
-  if (!candidate || typeof candidate !== 'object') return false
-  const s = candidate as Partial<Session>
-  if (!s.user?.id || !s.access_token) return false
-  // Keep session alive whenever a refresh_token exists so reopening after >1h never forces re-login
-  const notExpired = !s.expires_at || s.expires_at * 1000 > Date.now()
-  return Boolean(notExpired || s.refresh_token)
-}
 
 function readStoredAuthSession(): Session | null {
   try {
@@ -48,15 +45,6 @@ function readStoredAuthSession(): Session | null {
   return null
 }
 
-function isRetryableAuthError(error: unknown): boolean {
-  if (typeof navigator !== 'undefined' && navigator.onLine === false) return true
-  if (!error || typeof error !== 'object') return false
-  const err = error as { name?: string; status?: number; message?: string }
-  if (err.name === 'AuthRetryableFetchError' || err.status === 0) return true
-  const msg = (err.message ?? '').toLowerCase()
-  return msg.includes('failed to fetch') || msg.includes('network') || msg.includes('timeout')
-}
-
 function createMockSession(name = 'Tamu'): Session {
   const user: User = {
     id: '00000000-0000-0000-0000-000000000001',
@@ -81,21 +69,26 @@ function createMockSession(name = 'Tamu'): Session {
   }
 }
 
-function hasPendingOAuthCallback(): boolean {
-  if (typeof window === 'undefined') return false
-  const hash = window.location.hash
-  const search = window.location.search
-  return (
-    hash.includes('access_token=') ||
-    hash.includes('refresh_token=') ||
-    search.includes('code=')
-  )
+function readWindowOAuthSnapshot() {
+  if (typeof window === 'undefined') {
+    return captureOAuthCallback('', '')
+  }
+  return captureOAuthCallback(window.location.search, window.location.hash)
+}
+
+function cleanOAuthUrl(forceRootFromLogin = true) {
+  if (typeof window === 'undefined') return
+  const target =
+    forceRootFromLogin && window.location.pathname === '/login' ? '/' : window.location.pathname
+  window.history.replaceState(null, '', target)
 }
 
 type AuthContextValue = {
   session: Session | null
   loading: boolean
   isDemo: boolean
+  authError: string | null
+  clearAuthError: () => void
   signInWithGoogle: () => Promise<void>
   signInDemo: (name?: string) => void
   signOut: () => Promise<void>
@@ -104,12 +97,14 @@ type AuthContextValue = {
 const AuthContext = createContext<AuthContextValue | null>(null)
 
 export function AuthProvider({ children }: PropsWithChildren) {
+  const initialOAuthRef = useRef(readWindowOAuthSnapshot())
+
   const [session, setSession] = useState<Session | null>(() => {
     if (typeof window === 'undefined') return null
 
     // If an OAuth callback is in the URL, wait for Supabase client to hydrate first
     // so API calls never race ahead with an uninitialized client and load demo data.
-    if (hasPendingOAuthCallback()) {
+    if (initialOAuthRef.current.hasCallback) {
       return null
     }
 
@@ -132,9 +127,12 @@ export function AuthProvider({ children }: PropsWithChildren) {
 
   const [loading, setLoading] = useState<boolean>(() => {
     if (typeof window === 'undefined') return false
-    if (hasPendingOAuthCallback()) return true
+    if (initialOAuthRef.current.urlError) return false
+    if (initialOAuthRef.current.hasCallback) return true
     return Boolean(supabase && !session)
   })
+
+  const [authError, setAuthError] = useState<string | null>(() => initialOAuthRef.current.urlError)
 
   const previousUserIdRef = useRef<string | null>(session?.user?.id ?? null)
 
@@ -153,18 +151,24 @@ export function AuthProvider({ children }: PropsWithChildren) {
       return
     }
     const client = supabase
-
-    const pendingOAuth = hasPendingOAuthCallback()
+    const oauthSnapshot = initialOAuthRef.current
 
     // If user is explicitly in Demo Mode and not returning from Google OAuth, don't block
-    if (session?.user?.app_metadata?.provider === 'demo' && !pendingOAuth) {
+    if (
+      session?.user?.app_metadata?.provider === 'demo' &&
+      !oauthSnapshot.hasCallback &&
+      !oauthSnapshot.urlError
+    ) {
       setLoading(false)
       return
     }
 
     let cancelled = false
+    let hydrated = false
+    let sessionObserved = false
 
     const saveActiveSession = (nextSession: Session) => {
+      sessionObserved = true
       persistentAuthStorage.removeItem(DEMO_STORAGE_KEY)
       try {
         localStorage.setItem(AUTH_SESSION_KEY, JSON.stringify(nextSession))
@@ -175,6 +179,7 @@ export function AuthProvider({ children }: PropsWithChildren) {
       if (SUPABASE_AUTH_STORAGE_KEY) {
         persistentAuthStorage.getItem(SUPABASE_AUTH_STORAGE_KEY)
       }
+      setAuthError(null)
       setSession(nextSession)
     }
 
@@ -192,66 +197,102 @@ export function AuthProvider({ children }: PropsWithChildren) {
 
     const hydrateSession = async () => {
       try {
-        if (typeof window !== 'undefined' && window.location.hash.includes('access_token=')) {
-          const hashParams = new URLSearchParams(window.location.hash.replace(/^#/, ''))
-          const accessToken = hashParams.get('access_token')
-          const refreshToken = hashParams.get('refresh_token')
-          if (accessToken && refreshToken) {
-            const { data, error } = await client.auth.setSession({
-              access_token: accessToken,
-              refresh_token: refreshToken,
-            })
-            if (!cancelled && !error && data.session) {
-              saveActiveSession(data.session)
-            }
-          }
-          window.history.replaceState(
-            null,
-            '',
-            window.location.pathname === '/login' ? '/' : window.location.pathname,
-          )
+        if (oauthSnapshot.urlError) {
+          setAuthError(oauthSnapshot.urlError)
+          cleanOAuthUrl(false)
+          return
         }
 
+        // Let Supabase GoTrueClient finish initializePromise (handles both #access_token and ?code)
         const { data, error } = await client.auth.getSession()
         if (cancelled) return
 
         if (data?.session) {
           saveActiveSession(data.session)
-          if (typeof window !== 'undefined' && window.location.search.includes('code=')) {
-            window.history.replaceState(
-              null,
-              '',
-              window.location.pathname === '/login' ? '/' : window.location.pathname,
-            )
+          if (oauthSnapshot.hasCallback) {
+            cleanOAuthUrl(true)
           }
-        } else if (!persistentAuthStorage.getItem(DEMO_STORAGE_KEY)) {
-          // Only sign out if Supabase confirms no valid session (not on temporary offline/network glitches)
-          if (!isRetryableAuthError(error)) {
+          return
+        }
+
+        // Fallback if hash tokens existed but GoTrue initialize didn't persist them yet
+        if (oauthSnapshot.accessToken && oauthSnapshot.refreshToken) {
+          const { data: setRes, error: setErr } = await client.auth.setSession({
+            access_token: oauthSnapshot.accessToken,
+            refresh_token: oauthSnapshot.refreshToken,
+          })
+          if (cancelled) return
+          if (setRes?.session) {
+            saveActiveSession(setRes.session)
+            cleanOAuthUrl(true)
+            return
+          }
+          if (setErr) {
+            setAuthError(
+              getFriendlyErrorMessage(
+                setErr,
+                'Gagal memverifikasi sesi masuk Google. Silakan coba masuk lagi.',
+              ),
+            )
+            cleanOAuthUrl(false)
+            return
+          }
+        }
+
+        if (oauthSnapshot.hasCallback) {
+          const fallbackMsg = oauthSnapshot.accessToken && !oauthSnapshot.refreshToken
+            ? 'Sesi Google tidak lengkap (refresh token tidak tersedia). Silakan masuk ulang.'
+            : 'Verifikasi login Google tidak selesai atau kedaluwarsa. Silakan coba lagi.'
+          setAuthError(error ? getFriendlyErrorMessage(error, fallbackMsg) : fallbackMsg)
+          cleanOAuthUrl(false)
+          return
+        }
+
+        if (!persistentAuthStorage.getItem(DEMO_STORAGE_KEY) && !sessionObserved) {
+          const online = typeof navigator === 'undefined' ? true : navigator.onLine
+          if (!isRetryableAuthError(error, online)) {
             clearStoredSession()
           }
         }
       } catch (err) {
-        if (!cancelled && !persistentAuthStorage.getItem(DEMO_STORAGE_KEY) && !isRetryableAuthError(err)) {
-          clearStoredSession()
+        if (cancelled) return
+        if (oauthSnapshot.hasCallback) {
+          setAuthError(
+            getFriendlyErrorMessage(err, 'Gagal memproses login Google. Silakan coba kembali.'),
+          )
+          cleanOAuthUrl(false)
+        } else if (!persistentAuthStorage.getItem(DEMO_STORAGE_KEY) && !sessionObserved) {
+          const online = typeof navigator === 'undefined' ? true : navigator.onLine
+          if (!isRetryableAuthError(err, online)) {
+            clearStoredSession()
+          }
         }
       } finally {
+        hydrated = true
         if (!cancelled) setLoading(false)
       }
     }
-
-    void hydrateSession()
 
     const { data: listener } = supabase.auth.onAuthStateChange((event, nextSession) => {
       if (cancelled) return
       if (nextSession) {
         saveActiveSession(nextSession)
+        if (oauthSnapshot.hasCallback) {
+          cleanOAuthUrl(true)
+        }
+        setLoading(false)
       } else if (event === 'SIGNED_OUT') {
+        sessionObserved = false
         persistentAuthStorage.removeItem(DEMO_STORAGE_KEY)
         queryClient.clear()
         clearStoredSession()
+        setLoading(false)
+      } else if (hydrated) {
+        setLoading(false)
       }
-      setLoading(false)
     })
+
+    void hydrateSession()
 
     // Refresh session seamlessly when mobile PWA comes back to foreground or regains network
     const handleResumeOrOnline = () => {
@@ -268,7 +309,7 @@ export function AuthProvider({ children }: PropsWithChildren) {
     // Generous safety timeout for slow mobile networks during OAuth exchange
     const timeout = setTimeout(() => {
       if (!cancelled) setLoading(false)
-    }, 8000)
+    }, 10000)
 
     return () => {
       cancelled = true
@@ -283,6 +324,7 @@ export function AuthProvider({ children }: PropsWithChildren) {
     if (!supabase) {
       throw new Error('Supabase client belum terkonfigurasi.')
     }
+    setAuthError(null)
     // Clear any stale demo session before starting real Google OAuth
     persistentAuthStorage.removeItem(DEMO_STORAGE_KEY)
 
@@ -303,6 +345,7 @@ export function AuthProvider({ children }: PropsWithChildren) {
   }
 
   const signInDemo = (name = 'Tamu') => {
+    setAuthError(null)
     const mock = createMockSession(name)
     try {
       localStorage.removeItem(AUTH_SESSION_KEY)
@@ -315,6 +358,7 @@ export function AuthProvider({ children }: PropsWithChildren) {
   }
 
   const signOut = async () => {
+    setAuthError(null)
     try {
       localStorage.removeItem(AUTH_SESSION_KEY)
     } catch {
@@ -339,6 +383,8 @@ export function AuthProvider({ children }: PropsWithChildren) {
         session,
         loading,
         isDemo,
+        authError,
+        clearAuthError: () => setAuthError(null),
         signInWithGoogle,
         signInDemo,
         signOut,

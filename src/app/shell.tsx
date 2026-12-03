@@ -279,11 +279,12 @@ function AuthenticatedShell() {
 
 export function AppShell() {
   const { session, loading } = useAuth()
+  const location = useLocation()
 
   if (loading) return <FullScreenLoader />
 
   if (!session) {
-    return <Navigate to="/login" replace />
+    return <Navigate to={`/login${location.search}${location.hash}`} replace />
   }
 
   return <AuthenticatedShell />
