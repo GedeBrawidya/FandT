@@ -12,17 +12,14 @@ import { useNotes } from '@/features/notes/hooks/use-notes'
 import { formatRupiah } from '@/lib/format'
 import { QuickAddSheet } from '@/features/finance/components/quick-add-sheet'
 import { TaskFormDialog } from '@/features/tasks/components/task-form-dialog'
-import { WishlistFormDialog } from '@/features/wishlist/components/wishlist-form-dialog'
-import { NoteModal } from '@/features/notes/components/note-modal'
 import { EventFormModal } from '@/features/calendar/components/event-form-modal'
 import { Skeleton } from '@/components/ui/skeleton'
-import type { NoteDoc } from '@/lib/mock-storage'
 import {
   ArrowRight,
+  ArrowRightLeft,
   Circle,
   CheckSquare,
   Calendar,
-  Target,
   StickyNote,
   ChevronRight,
 } from 'lucide-react'
@@ -49,15 +46,13 @@ export function DashboardPage() {
   const [quickAddOpen, setQuickAddOpen] = useState(false)
   const [taskDialogOpen, setTaskDialogOpen] = useState(false)
   const [eventModalOpen, setEventModalOpen] = useState(false)
-  const [wishlistDialogOpen, setWishlistDialogOpen] = useState(false)
-  const [noteModalOpen, setNoteModalOpen] = useState(false)
 
   const { data: allowance, isLoading: loadingAllowance } = useDailyAllowance()
   const { data: walletBalances = [], isLoading: loadingWallets } = useWalletBalances()
   const { data: bills = [], isLoading: loadingBills } = useBills()
   const { data: tasks = [], isLoading: loadingTasks } = useTasks()
   const { items: wishlist, isLoading: loadingWishlist } = useWishlist()
-  const { notes = [], isLoading: loadingNotes, saveNote } = useNotes()
+  const { notes = [], isLoading: loadingNotes } = useNotes()
   const toggleTask = useToggleTaskStatus()
 
   const userName =
@@ -106,15 +101,6 @@ export function DashboardPage() {
     }
   }, [])
 
-  const handleSaveNote = async (data: Partial<NoteDoc> & { title: string; content: string }) => {
-    try {
-      await saveNote(data)
-      setNoteModalOpen(false)
-    } catch {
-      // handled by mutation toast
-    }
-  }
-
   return (
     <div className="dashboard-screen flex-1 min-h-0 flex flex-col animate-in fade-in duration-300">
       <section className="dashboard-intro">
@@ -130,13 +116,6 @@ export function DashboardPage() {
             title="Pengaturan periode budget"
           >
             {activeMonthYear}
-          </button>
-          <button
-            type="button"
-            onClick={() => setQuickAddOpen(true)}
-            className="lisso-btn-black dashboard-add"
-          >
-            Catat transaksi
           </button>
         </div>
       </section>
@@ -359,7 +338,7 @@ export function DashboardPage() {
           <article className="dashboard-card dashboard-note">
             <div className="card-kicker">
               <span>Catatan terbaru</span>
-              <button type="button" onClick={() => navigate('/productivity?panel=noted')}>
+              <button type="button" onClick={() => navigate('/productivity')}>
                 Lihat catatan
               </button>
             </div>
@@ -371,19 +350,19 @@ export function DashboardPage() {
             ) : notes[0] ? (
               <button
                 type="button"
-                onClick={() => navigate('/productivity?panel=noted')}
+                onClick={() => navigate(`/notes/${notes[0].id}`)}
                 className="note-preview"
               >
                 <span>{notes[0].icon}</span>
                 <div className="min-w-0 flex-1">
                   <h2>{notes[0].title}</h2>
-                  <p>{notes[0].content.replace(/\n/g, ' ').slice(0, 128)}</p>
+                  <p>{notes[0].content.replace(/<[^>]+>/g, ' ').replace(/\n/g, ' ').slice(0, 128)}</p>
                 </div>
               </button>
             ) : (
               <div className="empty-mini">
                 <p>Belum ada catatan tersimpan.</p>
-                <button type="button" onClick={() => setNoteModalOpen(true)}>
+                <button type="button" onClick={() => navigate('/notes/new')}>
                   Buat catatan
                 </button>
               </div>
@@ -439,16 +418,16 @@ export function DashboardPage() {
 
               <button
                 type="button"
-                onClick={() => setWishlistDialogOpen(true)}
+                onClick={() => navigate('/finance/transactions')}
                 className="shortcut-tile group"
               >
                 <div className="flex items-center gap-2.5 min-w-0">
                   <div className="shortcut-icon bg-amber-500/12 text-amber-800 dark:bg-amber-400/15 dark:text-amber-300 border border-amber-500/20 dark:border-amber-400/20">
-                    <Target size={16} />
+                    <ArrowRightLeft size={16} />
                   </div>
                   <div className="shortcut-text">
-                    <span className="shortcut-title">Target Tabungan</span>
-                    <span className="shortcut-sub">Tambah wishlist</span>
+                    <span className="shortcut-title">Lihat Transaksi</span>
+                    <span className="shortcut-sub">Riwayat keuangan</span>
                   </div>
                 </div>
                 <ChevronRight
@@ -459,7 +438,7 @@ export function DashboardPage() {
 
               <button
                 type="button"
-                onClick={() => setNoteModalOpen(true)}
+                onClick={() => navigate('/notes/new')}
                 className="shortcut-tile group"
               >
                 <div className="flex items-center gap-2.5 min-w-0">
@@ -484,12 +463,6 @@ export function DashboardPage() {
       <QuickAddSheet open={quickAddOpen} onClose={() => setQuickAddOpen(false)} />
       <TaskFormDialog open={taskDialogOpen} onClose={() => setTaskDialogOpen(false)} />
       <EventFormModal open={eventModalOpen} onClose={() => setEventModalOpen(false)} />
-      <WishlistFormDialog open={wishlistDialogOpen} onClose={() => setWishlistDialogOpen(false)} />
-      <NoteModal
-        open={noteModalOpen}
-        onClose={() => setNoteModalOpen(false)}
-        onSave={handleSaveNote}
-      />
     </div>
   )
 }

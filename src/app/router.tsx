@@ -48,6 +48,9 @@ const TasksPage = lazyWithRetry(() =>
 const ProductivityPage = lazyWithRetry(() =>
   import('@/features/productivity/productivity-page').then((m) => ({ default: m.ProductivityPage })),
 )
+const NoteEditorPage = lazyWithRetry(() =>
+  import('@/features/notes/note-editor-page').then((m) => ({ default: m.NoteEditorPage })),
+)
 const TaskDetailPage = lazyWithRetry(() =>
   import('@/features/tasks/task-detail-page').then((m) => ({ default: m.TaskDetailPage })),
 )
@@ -124,6 +127,8 @@ export const router = createBrowserRouter([
           { path: 'finance/settings', element: withSuspense(<FinanceSettingsPage />) },
           { path: 'tasks', element: withSuspense(<TasksPage />) },
           { path: 'productivity', element: withSuspense(<ProductivityPage />) },
+          { path: 'notes/new', element: withSuspense(<NoteEditorPage />) },
+          { path: 'notes/:id', element: withSuspense(<NoteEditorPage />) },
           { path: 'tasks/:id', element: withSuspense(<TaskDetailPage />) },
           { path: 'calendar', element: withSuspense(<CalendarPage />) },
           { path: 'wishlist', element: withSuspense(<WishlistPage />) },
