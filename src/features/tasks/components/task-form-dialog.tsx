@@ -1,7 +1,11 @@
-import { useState, useEffect } from 'react'
+import { useState, useEffect, useRef } from 'react'
 import { format } from 'date-fns'
 import { useCategories } from '@/features/finance/hooks/use-categories'
 import { useCreateTask, useUpdateTask } from '@/features/tasks/hooks/use-tasks'
+import {
+  applySmartListOnChange,
+  handleSmartListNewline,
+} from '@/features/tasks/utils/smart-list'
 import type { Task } from '@/types/database'
 import { confirmDialog } from '@/components/ui/confirm-dialog'
 import { X, Plus, Trash2 } from 'lucide-react'
@@ -24,6 +28,7 @@ export function TaskFormDialog({ open, onClose, initialTask, initialStatus }: Ta
   const [subtasks, setSubtasks] = useState<string[]>([])
   const [newSubtaskInput, setNewSubtaskInput] = useState('')
   const [formError, setFormError] = useState<string | null>(null)
+  const notesRef = useRef<HTMLTextAreaElement>(null)
 
   const { data: categories = [] } = useCategories('task')
   const createTask = useCreateTask()
@@ -208,11 +213,42 @@ export function TaskFormDialog({ open, onClose, initialTask, initialStatus }: Ta
               Catatan / Detail
             </label>
             <textarea
-              rows={3}
-              placeholder="Tambahkan detail, tautan, atau keterangan..."
+              ref={notesRef}
+              rows={6}
+              placeholder="Tambahkan detail, tautan, atau ketik '- ' untuk membuat poin..."
               value={notes}
-              onChange={(e) => setNotes(e.target.value)}
-              className="w-full text-base sm:text-xs font-medium p-3.5 rounded-2xl bg-stone-100 dark:bg-[#141414] text-stone-900 dark:text-stone-100 border border-stone-200/80 dark:border-white/[0.08] focus:outline-none resize-none"
+              onChange={(e) => {
+                const nextValue = e.target.value
+                const cursor = e.target.selectionStart ?? nextValue.length
+                const selectionCollapsed = e.target.selectionStart === e.target.selectionEnd
+                if (selectionCollapsed) {
+                  const transformed = applySmartListOnChange(notes, nextValue, cursor)
+                  if (transformed) {
+                    setNotes(transformed.value)
+                    requestAnimationFrame(() => {
+                      notesRef.current?.setSelectionRange(transformed.cursor, transformed.cursor)
+                    })
+                    return
+                  }
+                }
+                setNotes(nextValue)
+              }}
+              onKeyDown={(e) => {
+                if (e.key !== 'Enter' || e.shiftKey || e.ctrlKey || e.altKey || e.metaKey) return
+                const el = e.currentTarget
+                if (el.selectionStart !== el.selectionEnd) return
+                const transformed = handleSmartListNewline(
+                  notes.slice(0, el.selectionStart),
+                  notes.slice(el.selectionEnd),
+                )
+                if (!transformed) return
+                e.preventDefault()
+                setNotes(transformed.value)
+                requestAnimationFrame(() => {
+                  notesRef.current?.setSelectionRange(transformed.cursor, transformed.cursor)
+                })
+              }}
+              className="w-full min-h-[150px] sm:min-h-[140px] text-base sm:text-sm leading-relaxed font-medium p-3.5 rounded-2xl bg-stone-100 dark:bg-[#141414] text-stone-900 dark:text-stone-100 border border-stone-200/80 dark:border-white/[0.08] focus:outline-none focus:border-stone-900/40 dark:focus:border-white/30 focus-visible:ring-0 focus-visible:ring-offset-0 resize-y"
             />
           </div>
 
