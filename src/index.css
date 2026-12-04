@@ -18,10 +18,16 @@
     @apply border-stone-200/60 dark:border-white/[0.08];
   }
 
+  html {
+    overflow-x: hidden;
+    touch-action: manipulation;
+  }
+
   body {
     @apply min-h-dvh bg-[#FAF7F2] text-stone-900 dark:bg-[#090909] dark:text-stone-100 antialiased selection:bg-stone-900 selection:text-white dark:selection:bg-white dark:selection:text-stone-900;
     transition: background-color 0.25s ease, color 0.25s ease;
     overflow-x: hidden;
+    touch-action: manipulation;
   }
 
   button, a {
@@ -67,10 +73,10 @@
     @apply inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-semibold tracking-tight transition-colors;
   }
   .lisso-pill-green {
-    @apply lisso-pill bg-[#E6F8F0] text-[#15803D] dark:bg-[#173828] dark:text-[#4ADE80];
+    @apply lisso-pill bg-[#DCEFE3] text-[#14532D] dark:bg-[#143022] dark:text-[#34A87C];
   }
   .lisso-pill-red {
-    @apply lisso-pill bg-[#FEECEC] text-[#B91C1C] dark:bg-[#3D1A1A] dark:text-[#F87171];
+    @apply lisso-pill bg-[#FADEDE] text-[#881337] dark:bg-[#38141A] dark:text-[#DF5C6C];
   }
   .lisso-pill-amber {
     @apply lisso-pill bg-[#FEF5E7] text-[#B45309] dark:bg-[#3D2C17] dark:text-[#FBBF24];

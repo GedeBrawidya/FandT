@@ -36,16 +36,16 @@ export function Sheet({ open, onClose, children, className, title }: SheetProps)
 
       <div
         className={cn(
-          'relative z-10 w-full max-w-lg mx-auto max-h-[90dvh] overflow-y-auto no-scrollbar bg-white/95 dark:bg-[#141519]/95 backdrop-blur-2xl text-stone-900 dark:text-stone-100 rounded-t-[32px] p-5 sm:p-6 pb-[calc(1.5rem+env(safe-area-inset-bottom))] shadow-2xl border-t border-white/80 dark:border-white/[0.12]',
+          'relative z-10 w-full max-w-lg mx-auto max-h-[92dvh] overflow-y-auto no-scrollbar bg-white/95 dark:bg-[#141519]/95 backdrop-blur-2xl text-stone-900 dark:text-stone-100 rounded-t-[28px] px-4 pt-3.5 sm:p-6 pb-[calc(1rem+env(safe-area-inset-bottom))] shadow-2xl border-t border-white/80 dark:border-white/[0.12]',
           'animate-in slide-in-from-bottom duration-300',
           className,
         )}
         role="dialog"
         aria-modal="true"
       >
-        <div className="w-10 h-1 rounded-full bg-stone-300 dark:bg-white/20 mx-auto mb-3 sm:hidden" />
+        <div className="w-10 h-1 rounded-full bg-stone-300 dark:bg-white/20 mx-auto mb-2 sm:hidden" />
 
-        <div className="mb-4 flex items-center justify-between gap-2">
+        <div className="mb-2.5 sm:mb-4 flex items-center justify-between gap-2">
           {title && (
             <h2 className="text-base font-extrabold tracking-tight text-stone-900 dark:text-stone-100">
               {title}

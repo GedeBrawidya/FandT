@@ -1,4 +1,5 @@
 import type { Config } from 'tailwindcss'
+import colors from 'tailwindcss/colors'
 
 export default {
   darkMode: ['class'],
@@ -9,6 +10,20 @@ export default {
         sans: ['"Plus Jakarta Sans"', 'ui-sans-serif', 'system-ui', 'sans-serif'],
       },
       colors: {
+        rose: {
+          ...colors.rose,
+          400: '#df5c6c',
+          500: '#be123c',
+          600: '#9f1239',
+          700: '#881337',
+        },
+        emerald: {
+          ...colors.emerald,
+          400: '#34a87c',
+          500: '#15803d',
+          600: '#166534',
+          700: '#14532d',
+        },
         cream: {
           50: '#FAF7F2',
           100: '#F5EFE6',
