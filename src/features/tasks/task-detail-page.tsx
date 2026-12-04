@@ -236,6 +236,21 @@ export function TaskDetailPage() {
         )}
 
         <div className="flex items-center gap-3 pt-1 flex-wrap">
+          <button
+            type="button"
+            onClick={() =>
+              toggleStatus.mutate({
+                id: task.id,
+                status: isDone ? 'todo' : 'done',
+              })
+            }
+            disabled={toggleStatus.isPending}
+            className={isDone ? 'lisso-btn-secondary text-xs gap-1.5' : 'lisso-btn-black text-xs gap-1.5'}
+          >
+            <CheckCircle2 size={14} className={isDone ? 'text-emerald-500' : ''} />
+            <span>{isDone ? 'Selesai (Buka Kembali)' : 'Tandai Selesai'}</span>
+          </button>
+
           <a
             href={getGoogleCalendarUrl()}
             target="_blank"

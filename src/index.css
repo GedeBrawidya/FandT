@@ -44,6 +44,10 @@
   :focus-visible {
     @apply outline-none ring-2 ring-stone-900 dark:ring-stone-100 ring-offset-2 ring-offset-[#FAF7F2] dark:ring-offset-[#090909];
   }
+
+  [contenteditable='true']:focus-visible {
+    @apply outline-none ring-0 ring-offset-0;
+  }
 }
 
 @layer utilities {

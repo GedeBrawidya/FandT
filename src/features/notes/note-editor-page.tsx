@@ -332,7 +332,7 @@ export function NoteEditorPage() {
             placeholder="Judul catatan..."
             value={title}
             onChange={(e) => setTitle(e.target.value)}
-            className="w-full text-2xl sm:text-3xl font-black bg-transparent text-stone-900 dark:text-stone-100 placeholder-stone-400 focus:outline-none tracking-tight"
+            className="w-full text-2xl sm:text-3xl font-black bg-transparent text-stone-900 dark:text-stone-100 placeholder-stone-400 focus:outline-none focus-visible:ring-0 focus-visible:ring-offset-0 tracking-tight"
           />
 
           {/* Rich Text Body */}
@@ -344,7 +344,7 @@ export function NoteEditorPage() {
             onMouseUp={syncFormatState}
             onFocus={syncFormatState}
             data-placeholder="Mulai tulis catatanmu di sini..."
-            className="flex-1 min-h-[280px] sm:min-h-[360px] text-base sm:text-[15px] leading-relaxed text-stone-800 dark:text-stone-200 focus:outline-none empty:before:content-[attr(data-placeholder)] empty:before:text-stone-400 [&_h2]:text-xl [&_h2]:font-extrabold [&_h2]:mt-3 [&_h2]:mb-1.5 [&_ul]:list-disc [&_ul]:pl-5 [&_ul]:my-1.5 [&_ol]:list-decimal [&_ol]:pl-5 [&_ol]:my-1.5 [&_blockquote]:border-l-4 [&_blockquote]:border-stone-300 [&_blockquote]:dark:border-stone-600 [&_blockquote]:pl-3 [&_blockquote]:italic [&_blockquote]:text-stone-600 [&_blockquote]:dark:text-stone-400"
+            className="flex-1 min-h-[280px] sm:min-h-[360px] text-base sm:text-[15px] leading-relaxed text-stone-800 dark:text-stone-200 focus:outline-none focus-visible:ring-0 focus-visible:ring-offset-0 empty:before:content-[attr(data-placeholder)] empty:before:text-stone-400 [&_h2]:text-xl [&_h2]:font-extrabold [&_h2]:mt-3 [&_h2]:mb-1.5 [&_ul]:list-disc [&_ul]:pl-5 [&_ul]:my-1.5 [&_ol]:list-decimal [&_ol]:pl-5 [&_ol]:my-1.5 [&_blockquote]:border-l-4 [&_blockquote]:border-stone-300 [&_blockquote]:dark:border-stone-600 [&_blockquote]:pl-3 [&_blockquote]:italic [&_blockquote]:text-stone-600 [&_blockquote]:dark:text-stone-400"
           />
         </div>
       </div>
