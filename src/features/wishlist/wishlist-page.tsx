@@ -2,8 +2,9 @@ import { useState, useMemo } from 'react'
 import { useNavigate } from 'react-router-dom'
 import { useWishlist } from '@/features/wishlist/hooks/use-wishlist'
 import { WishlistFormDialog } from '@/features/wishlist/components/wishlist-form-dialog'
-import { WishlistDepositDialog } from '@/features/wishlist/components/wishlist-deposit-dialog'
 import { useUpdateSavingsTarget, useBudgetPeriod } from '@/features/finance/hooks/use-allowance'
+import { useWalletBalances } from '@/features/finance/hooks/use-wallets'
+import { isSavingsWallet } from '@/features/finance/utils/savings-wallet'
 import { suggestMonthlySavingsTarget } from '@/features/wishlist/utils/wishlist'
 import { confirmDialog } from '@/components/ui/confirm-dialog'
 import { toast } from '@/components/ui/use-toast'
@@ -35,13 +36,16 @@ export function WishlistPage() {
   const navigate = useNavigate()
   const { items, isLoading, deleteItem, updateItem } = useWishlist()
   const { data: period } = useBudgetPeriod()
+  const { data: walletBalances = [] } = useWalletBalances()
   const updateSavingsTarget = useUpdateSavingsTarget()
+
+  const savingsWalletBalance =
+    walletBalances.find((w) => isSavingsWallet(w))?.balance ?? 0
 
   const [viewMode, setViewMode] = useState<'grid' | 'list'>('grid')
   const [activeTab, setActiveTab] = useState<'active' | 'achieved'>('active')
   const [formOpen, setFormOpen] = useState(false)
   const [editingItem, setEditingItem] = useState<WishlistItem | null>(null)
-  const [depositItem, setDepositItem] = useState<WishlistItem | null>(null)
   const [targetSetSuccess, setTargetSetSuccess] = useState<string | null>(null)
 
   const filteredItems = useMemo(() => {
@@ -162,30 +166,44 @@ export function WishlistPage() {
         </div>
       </div>
 
-      {/* Tabs Filter */}
-      <div className="flex flex-wrap items-center gap-2 border-b border-stone-200/60 dark:border-white/[0.06] pb-3">
-        <button
-          type="button"
-          onClick={() => setActiveTab('active')}
-          className={`min-h-[38px] px-4 py-1.5 rounded-full text-xs font-extrabold transition-all ${
-            activeTab === 'active'
-              ? 'bg-stone-900 text-white dark:bg-stone-100 dark:text-stone-900'
-              : 'text-stone-500 hover:text-stone-900 dark:text-stone-400 dark:hover:text-stone-100'
-          }`}
-        >
-          Sedang Ditabung
-        </button>
-        <button
-          type="button"
-          onClick={() => setActiveTab('achieved')}
-          className={`min-h-[38px] px-4 py-1.5 rounded-full text-xs font-extrabold transition-all ${
-            activeTab === 'achieved'
-              ? 'bg-stone-900 text-white dark:bg-stone-100 dark:text-stone-900'
-              : 'text-stone-500 hover:text-stone-900 dark:text-stone-400 dark:hover:text-stone-100'
-          }`}
-        >
-          Tercapai (Arsip)
-        </button>
+      {/* Tabs Filter & Auto Savings Info */}
+      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 border-b border-stone-200/60 dark:border-white/[0.06] pb-3">
+        <div className="flex flex-wrap items-center gap-2">
+          <button
+            type="button"
+            onClick={() => setActiveTab('active')}
+            className={`min-h-[38px] px-4 py-1.5 rounded-full text-xs font-extrabold transition-all ${
+              activeTab === 'active'
+                ? 'bg-stone-900 text-white dark:bg-stone-100 dark:text-stone-900'
+                : 'text-stone-500 hover:text-stone-900 dark:text-stone-400 dark:hover:text-stone-100'
+            }`}
+          >
+            Sedang Ditabung
+          </button>
+          <button
+            type="button"
+            onClick={() => setActiveTab('achieved')}
+            className={`min-h-[38px] px-4 py-1.5 rounded-full text-xs font-extrabold transition-all ${
+              activeTab === 'achieved'
+                ? 'bg-stone-900 text-white dark:bg-stone-100 dark:text-stone-900'
+                : 'text-stone-500 hover:text-stone-900 dark:text-stone-400 dark:hover:text-stone-100'
+            }`}
+          >
+            Tercapai (Arsip)
+          </button>
+        </div>
+
+        <div className="inline-flex items-center gap-2 px-3.5 py-1.5 rounded-full bg-emerald-50 dark:bg-emerald-950/30 border border-emerald-200/80 dark:border-emerald-900/50 text-xs">
+          <span className="text-emerald-700 dark:text-emerald-400 font-semibold">
+            Dompet Tabungan:
+          </span>
+          <span className="font-extrabold text-emerald-800 dark:text-emerald-300 tabular-nums">
+            {formatRupiah(savingsWalletBalance)}
+          </span>
+          <span className="hidden md:inline text-[11px] text-emerald-700/80 dark:text-emerald-400/80">
+            · Terisi otomatis tiap tgl 1
+          </span>
+        </div>
       </div>
 
       {/* Loading / Empty / Content */}
@@ -298,13 +316,6 @@ export function WishlistPage() {
                       <div className="flex flex-wrap items-center gap-2">
                         <button
                           type="button"
-                          onClick={() => setDepositItem(item)}
-                          className="lisso-btn-black text-xs px-3.5 py-1.5 min-h-[36px]"
-                        >
-                          Tabung
-                        </button>
-                        <button
-                          type="button"
                           onClick={() => handleSetAsPeriodTarget(item, savedAmount)}
                           disabled={updateSavingsTarget.isPending}
                           className="lisso-btn-secondary text-xs px-3 py-1.5 min-h-[36px]"
@@ -390,10 +401,11 @@ export function WishlistPage() {
                   {item.status !== 'tercapai' && (
                     <button
                       type="button"
-                      onClick={() => setDepositItem(item)}
-                      className="lisso-btn-black text-xs px-4 py-2"
+                      onClick={() => handleSetAsPeriodTarget(item, savedAmount)}
+                      disabled={updateSavingsTarget.isPending}
+                      className="lisso-btn-secondary text-xs px-3.5 py-1.5 min-h-[36px]"
                     >
-                      Setor Tabungan
+                      {targetSetSuccess === item.id ? '✓ Terhubung' : 'Jadikan Target'}
                     </button>
                   )}
                   <button
@@ -434,12 +446,6 @@ export function WishlistPage() {
         open={formOpen}
         onClose={() => setFormOpen(false)}
         initialItem={editingItem}
-      />
-
-      <WishlistDepositDialog
-        open={Boolean(depositItem)}
-        onClose={() => setDepositItem(null)}
-        item={depositItem}
       />
     </div>
   )

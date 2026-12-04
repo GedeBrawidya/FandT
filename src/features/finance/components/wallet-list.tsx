@@ -5,10 +5,12 @@ import { Button } from '@/components/ui/button'
 import { Skeleton } from '@/components/ui/skeleton'
 import { useWallets, useWalletBalances, useDeleteWallet } from '@/features/finance/hooks/use-wallets'
 import { WalletForm } from '@/features/finance/components/wallet-form'
+import { SavingsTransferDialog } from '@/features/finance/components/savings-transfer-dialog'
+import { isSavingsWallet } from '@/features/finance/utils/savings-wallet'
 import { formatRupiah } from '@/lib/format'
 import type { Wallet } from '@/types/database'
 import { confirmDialog } from '@/components/ui/confirm-dialog'
-import { Edit2, Trash2, Wallet as WalletIcon, CreditCard, Smartphone, Plus } from 'lucide-react'
+import { Edit2, Trash2, Wallet as WalletIcon, CreditCard, Smartphone, Plus, PiggyBank, ArrowRightLeft } from 'lucide-react'
 
 export function WalletList() {
   const { data: wallets = [], isLoading: loadingWallets } = useWallets()
@@ -17,6 +19,7 @@ export function WalletList() {
 
   const [isFormOpen, setIsFormOpen] = useState(false)
   const [editingWallet, setEditingWallet] = useState<(Wallet & { balance?: number }) | null>(null)
+  const [transferSavingsWallet, setTransferSavingsWallet] = useState<Wallet | null>(null)
 
   const balanceMap = new Map<string, number>()
   for (const b of balances) {
@@ -107,21 +110,34 @@ export function WalletList() {
         <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
           {wallets.map((wallet) => {
             const currentBalance = balanceMap.get(wallet.id) ?? wallet.initial_balance
+            const isSavings = isSavingsWallet(wallet)
+
             return (
               <Card
                 key={wallet.id}
-                className="p-4 flex items-center justify-between gap-3 border border-stone-200/80 dark:border-white/[0.08] hover:border-stone-300 dark:hover:border-white/[0.16] transition-colors"
+                onClick={isSavings ? () => setTransferSavingsWallet(wallet) : undefined}
+                className={`p-4 flex items-center justify-between gap-3 border border-stone-200/80 dark:border-white/[0.08] hover:border-stone-300 dark:hover:border-white/[0.16] transition-colors ${
+                  isSavings ? 'cursor-pointer bg-emerald-50/40 dark:bg-emerald-950/15' : ''
+                }`}
               >
                 <div className="flex items-center gap-3 min-w-0 flex-1">
                   <div className="p-2.5 rounded-2xl bg-stone-100 dark:bg-white/[0.05] border border-stone-200/80 dark:border-white/[0.08] shrink-0">
-                    {getTypeIcon(wallet.type)}
+                    {isSavings ? (
+                      <PiggyBank size={18} className="text-emerald-600 dark:text-emerald-400" />
+                    ) : (
+                      getTypeIcon(wallet.type)
+                    )}
                   </div>
                   <div className="min-w-0 flex-1">
                     <div className="flex flex-wrap items-center gap-1.5">
                       <span className="font-semibold text-stone-900 dark:text-stone-100 truncate">
                         {wallet.name}
                       </span>
-                      {getTypeBadge(wallet.type)}
+                      {isSavings ? (
+                        <Badge variant="success">Tabungan Sistem</Badge>
+                      ) : (
+                        getTypeBadge(wallet.type)
+                      )}
                     </div>
                     <p className="text-sm font-bold text-stone-900 dark:text-stone-100 tabular-nums mt-0.5 truncate">
                       {formatRupiah(currentBalance)}
@@ -129,27 +145,42 @@ export function WalletList() {
                   </div>
                 </div>
 
-                <div className="flex items-center gap-1 shrink-0">
+                {isSavings ? (
                   <button
                     type="button"
-                    onClick={() => handleEdit(wallet)}
-                    aria-label={`Ubah ${wallet.name}`}
-                    className="h-9 w-9 rounded-lg flex items-center justify-center text-stone-500 hover:text-stone-900 dark:text-stone-400 dark:hover:text-stone-100 hover:bg-stone-100 dark:hover:bg-white/10 transition-colors"
-                    title="Ubah Dompet"
+                    onClick={(e) => {
+                      e.stopPropagation()
+                      setTransferSavingsWallet(wallet)
+                    }}
+                    className="lisso-btn-secondary text-xs px-3 py-1.5 min-h-[34px] shrink-0 gap-1.5"
+                    title="Pindahkan dana dari Tabungan ke dompet lain"
                   >
-                    <Edit2 size={16} />
+                    <ArrowRightLeft size={13} />
+                    <span>Pindah Dana</span>
                   </button>
-                  <button
-                    type="button"
-                    disabled={deleteMutation.isPending}
-                    onClick={() => handleDelete(wallet.id, wallet.name)}
-                    aria-label={`Hapus ${wallet.name}`}
-                    className="h-9 w-9 rounded-lg flex items-center justify-center text-stone-400 hover:text-rose-600 dark:hover:text-rose-400 hover:bg-rose-50 dark:hover:bg-rose-950/30 transition-colors disabled:opacity-50"
-                    title="Hapus Dompet"
-                  >
-                    <Trash2 size={16} />
-                  </button>
-                </div>
+                ) : (
+                  <div className="flex items-center gap-1 shrink-0">
+                    <button
+                      type="button"
+                      onClick={() => handleEdit(wallet)}
+                      aria-label={`Ubah ${wallet.name}`}
+                      className="h-9 w-9 rounded-lg flex items-center justify-center text-stone-500 hover:text-stone-900 dark:text-stone-400 dark:hover:text-stone-100 hover:bg-stone-100 dark:hover:bg-white/10 transition-colors"
+                      title="Ubah Dompet"
+                    >
+                      <Edit2 size={16} />
+                    </button>
+                    <button
+                      type="button"
+                      disabled={deleteMutation.isPending}
+                      onClick={() => handleDelete(wallet.id, wallet.name)}
+                      aria-label={`Hapus ${wallet.name}`}
+                      className="h-9 w-9 rounded-lg flex items-center justify-center text-stone-400 hover:text-rose-600 dark:hover:text-rose-400 hover:bg-rose-50 dark:hover:bg-rose-950/30 transition-colors disabled:opacity-50"
+                      title="Hapus Dompet"
+                    >
+                      <Trash2 size={16} />
+                    </button>
+                  </div>
+                )}
               </Card>
             )
           })}
@@ -160,6 +191,17 @@ export function WalletList() {
         open={isFormOpen}
         onClose={() => setIsFormOpen(false)}
         wallet={editingWallet}
+      />
+
+      <SavingsTransferDialog
+        open={Boolean(transferSavingsWallet)}
+        onClose={() => setTransferSavingsWallet(null)}
+        savingsWallet={transferSavingsWallet}
+        availableBalance={
+          transferSavingsWallet
+            ? balanceMap.get(transferSavingsWallet.id) ?? transferSavingsWallet.initial_balance
+            : 0
+        }
       />
     </div>
   )

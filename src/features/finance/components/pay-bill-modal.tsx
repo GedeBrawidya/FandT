@@ -3,6 +3,7 @@ import { useNavigate } from 'react-router-dom'
 import { useWallets } from '@/features/finance/hooks/use-wallets'
 import { usePayBill } from '@/features/finance/hooks/use-bills'
 import { formatRupiah } from '@/lib/format'
+import { isSavingsWallet } from '@/features/finance/utils/savings-wallet'
 import type { Bill } from '@/types/database'
 import { X, Check, AlertCircle } from 'lucide-react'
 
@@ -35,7 +36,7 @@ export function PayBillModal({ open, onClose, bill }: PayBillModalProps) {
 
   if (!open || !bill) return null
 
-  const activeWallets = wallets.filter((w) => !w.is_archived)
+  const activeWallets = wallets.filter((w) => !w.is_archived && !isSavingsWallet(w))
   const currentWalletId = selectedWalletId || activeWallets[0]?.id || ''
 
   const handleConfirmPay = async () => {

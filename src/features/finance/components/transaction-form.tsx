@@ -12,6 +12,7 @@ import { useCategories } from '@/features/finance/hooks/use-categories'
 import { useWallets } from '@/features/finance/hooks/use-wallets'
 import { useCreateTransaction, useUpdateTransaction } from '@/features/finance/hooks/use-transactions'
 import { getJakartaDateStr } from '@/lib/format'
+import { isSavingsWallet } from '@/features/finance/utils/savings-wallet'
 import type { Transaction } from '@/types/database'
 import { confirmDialog } from '@/components/ui/confirm-dialog'
 
@@ -76,7 +77,7 @@ export function TransactionForm({ open, onClose, transaction }: TransactionFormP
   const { data: categories = [] } = useCategories(currentType === 'transfer' ? undefined : currentType)
   const { data: wallets = [] } = useWallets()
 
-  const activeWallets = wallets.filter((w) => !w.is_archived)
+  const activeWallets = wallets.filter((w) => !w.is_archived && (currentType === 'transfer' || !isSavingsWallet(w)))
 
   useEffect(() => {
     if (!open) return

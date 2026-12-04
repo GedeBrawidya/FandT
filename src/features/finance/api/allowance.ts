@@ -10,6 +10,7 @@ import {
   calculateWalletAllowance,
   sumUnpaidActiveBills,
 } from '@/features/finance/utils/allowance'
+import { isSavingsWallet } from '@/features/finance/utils/savings-wallet'
 
 function parseDateOnly(value: string): Date {
   const [y, m, d] = value.split('-').map(Number)
@@ -65,7 +66,9 @@ export async function getDailyAllowance(date: Date): Promise<DailyAllowance | nu
     throw new Error(getFriendlyErrorMessage(todayTxRes.error, 'Gagal memuat pengeluaran hari ini.'))
   }
 
-  const totalSaldo = walletBalances.reduce((sum, w) => sum + (Number(w.balance) || 0), 0)
+  const totalSaldo = walletBalances
+    .filter((w) => !isSavingsWallet(w))
+    .reduce((sum, w) => sum + (Number(w.balance) || 0), 0)
   const paidBillIds = new Set(billPayments.map((p) => p.bill_id))
   const unpaidBillsTotal = sumUnpaidActiveBills(bills, paidBillIds)
   const terpakaiHariIni = (todayTxRes.data ?? []).reduce(

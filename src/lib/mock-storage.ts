@@ -24,6 +24,11 @@ import {
   getWalletBalance,
   sumUnpaidActiveBills,
 } from '@/features/finance/utils/allowance'
+import {
+  isSavingsWallet,
+  SAVINGS_WALLET_NAME,
+  AUTO_ROLLOVER_NOTE_PREFIX,
+} from '@/features/finance/utils/savings-wallet'
 import { getJakartaDateStr } from '@/lib/format'
 
 export interface NoteDoc {
@@ -292,7 +297,9 @@ export function getMockDailyAllowance(date: Date = new Date()): DailyAllowance {
   const todayStr = getJakartaDateStr(date)
 
   const activeBalances = getMockWalletBalances()
-  const totalSaldo = activeBalances.reduce((sum, w) => sum + w.balance, 0)
+  const totalSaldo = activeBalances
+    .filter((w) => !isSavingsWallet(w))
+    .reduce((sum, w) => sum + w.balance, 0)
   const paidBillIds = new Set(
     (state.billPayments ?? [])
       .filter((p) => p.period_start === state.period.start_date)
@@ -367,12 +374,118 @@ export function updateMockDailyCap(amount: number): void {
 }
 
 // ─── Wallets ────────────────────────────────────────────────
+const DEMO_ROLLOVER_KEY = 'fandt_demo_last_rollover'
+
+function ensureDemoSavingsAndRollover(): AppDataState {
+  const state = loadAppState()
+  const now = new Date().toISOString()
+  let changed = false
+
+  let savingsWallet = state.wallets.find((w) => !w.is_archived && isSavingsWallet(w))
+  if (!savingsWallet) {
+    savingsWallet = {
+      id: 'wallet-tabungan-system',
+      user_id: '00000000-0000-0000-0000-000000000001',
+      name: SAVINGS_WALLET_NAME,
+      type: 'bank',
+      initial_balance: 0,
+      is_archived: false,
+      created_at: now,
+      updated_at: now,
+    }
+    state.wallets.push(savingsWallet)
+    changed = true
+  }
+
+  if (typeof window !== 'undefined') {
+    const todayStr = getJakartaDateStr(new Date())
+    const currentMonth = todayStr.slice(0, 7)
+    const monthStartStr = `${currentMonth}-01`
+    const lastRollover = localStorage.getItem(DEMO_ROLLOVER_KEY)
+
+    const alreadyRolledInTx = state.transactions.some(
+      (tx) =>
+        !tx.deleted_at &&
+        tx.occurred_on === monthStartStr &&
+        tx.type === 'transfer' &&
+        tx.to_wallet_id === savingsWallet!.id &&
+        tx.note?.startsWith(AUTO_ROLLOVER_NOTE_PREFIX),
+    )
+
+    if (alreadyRolledInTx) {
+      if (lastRollover !== currentMonth) {
+        localStorage.setItem(DEMO_ROLLOVER_KEY, currentMonth)
+      }
+    } else if (lastRollover !== currentMonth) {
+      const hasPrevMonthActivity =
+        (lastRollover !== null && lastRollover < currentMonth) ||
+        state.transactions.some((tx) => !tx.deleted_at && tx.occurred_on < monthStartStr)
+
+      if (hasPrevMonthActivity) {
+        let totalSwept = 0
+        for (const w of state.wallets) {
+          if (w.is_archived || w.id === savingsWallet.id) continue
+          const bal = getWalletBalance(w, state.transactions)
+          if (bal > 0) {
+            totalSwept += bal
+            state.transactions.push({
+              id: `tx-rollover-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`,
+              user_id: '00000000-0000-0000-0000-000000000001',
+              type: 'transfer',
+              amount: bal,
+              wallet_id: w.id,
+              to_wallet_id: savingsWallet.id,
+              category_id: null,
+              bill_id: null,
+              occurred_on: monthStartStr,
+              note: `${AUTO_ROLLOVER_NOTE_PREFIX} Sisa ${w.name} bulan lalu`,
+              deleted_at: null,
+              created_at: now,
+              updated_at: now,
+            })
+            changed = true
+          }
+        }
+        if (totalSwept > 0) {
+          const activeWish = state.wishlist.find((item) => item.status !== 'tercapai')
+          if (activeWish) {
+            activeWish.contributions = activeWish.contributions ?? []
+            activeWish.contributions.push({
+              id: `wc-auto-${Date.now()}`,
+              item_id: activeWish.id,
+              amount: totalSwept,
+              contributed_on: monthStartStr,
+              created_at: now,
+              updated_at: now,
+            })
+            const totalSaved = activeWish.contributions.reduce((s, c) => s + c.amount, 0)
+            if (totalSaved >= activeWish.target_price) {
+              activeWish.status = 'tercapai'
+              activeWish.achieved_at = now
+            } else {
+              activeWish.status = 'menabung'
+            }
+            changed = true
+          }
+        }
+      }
+      localStorage.setItem(DEMO_ROLLOVER_KEY, currentMonth)
+    }
+  }
+
+  if (changed) {
+    saveAppState(state)
+  }
+  return state
+}
+
 export function getMockWallets(): Wallet[] {
-  return loadAppState().wallets.filter((w) => !w.is_archived)
+  const state = ensureDemoSavingsAndRollover()
+  return state.wallets.filter((w) => !w.is_archived)
 }
 
 export function getMockWalletBalances(): WalletBalance[] {
-  const state = loadAppState()
+  const state = ensureDemoSavingsAndRollover()
   return state.wallets
     .filter((w) => !w.is_archived)
     .map((wallet) => ({
@@ -420,6 +533,10 @@ export function saveMockWallet(
 
 export function deleteMockWallet(id: string): void {
   const state = loadAppState()
+  const target = state.wallets.find((item) => item.id === id)
+  if (isSavingsWallet(target)) {
+    throw new Error('Dompet Tabungan adalah dompet sistem dan tidak dapat dihapus.')
+  }
   state.wallets = state.wallets.filter((item) => item.id !== id)
   state.transactions = state.transactions.map((tx) => {
     if (tx.wallet_id !== id && tx.to_wallet_id !== id) return tx
