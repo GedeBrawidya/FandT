@@ -18,11 +18,28 @@ function isOAuthCallbackInProgress(): boolean {
   )
 }
 
+function isUserTyping(): boolean {
+  if (typeof document === 'undefined') return false
+  const el = document.activeElement as HTMLElement | null
+  if (!el) return false
+  const tag = el.tagName
+  return tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT' || el.isContentEditable
+}
+
 const updateSW = registerSW({
   immediate: true,
   onNeedReload() {
-    // Never interrupt an active Google OAuth redirect with a page reload
+    // Never interrupt an active Google OAuth redirect or active form input with a page reload
     if (isOAuthCallbackInProgress()) return
+    if (isUserTyping()) {
+      toast({
+        title: 'Versi baru tersedia',
+        description: 'Muat ulang halaman setelah selesai mengetik untuk memakai versi terbaru.',
+        variant: 'default',
+        duration: 5000,
+      })
+      return
+    }
     window.location.reload()
   },
   onNeedRefresh() {
