@@ -360,8 +360,13 @@ export function AuthProvider({ children }: PropsWithChildren) {
 
   const signOut = async () => {
     setAuthError(null)
+    const activeUserId = session?.user?.id
     try {
       localStorage.removeItem(AUTH_SESSION_KEY)
+      if (activeUserId) {
+        localStorage.removeItem(`fandt_last_rollover_${activeUserId}`)
+        localStorage.removeItem(`fandt_local_notes_${activeUserId}`)
+      }
     } catch {
       // ignore
     }
