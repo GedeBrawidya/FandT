@@ -1,4 +1,4 @@
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
 import { Outlet, NavLink, Navigate, useNavigate, useLocation } from 'react-router-dom'
 import { useAuth } from '@/app/auth'
 import { useTheme } from '@/lib/theme'
@@ -15,6 +15,7 @@ import {
   Moon,
   Plus,
   Loader2,
+  WifiOff,
 } from 'lucide-react'
 
 const DESKTOP_NAV_ITEMS = [
@@ -56,6 +57,20 @@ function AuthenticatedShell() {
 
   const [profileOpen, setProfileOpen] = useState(false)
   const [quickAddOpen, setQuickAddOpen] = useState(false)
+  const [isOffline, setIsOffline] = useState(() =>
+    typeof navigator !== 'undefined' ? !navigator.onLine : false,
+  )
+
+  useEffect(() => {
+    const goOnline = () => setIsOffline(false)
+    const goOffline = () => setIsOffline(true)
+    window.addEventListener('online', goOnline)
+    window.addEventListener('offline', goOffline)
+    return () => {
+      window.removeEventListener('online', goOnline)
+      window.removeEventListener('offline', goOffline)
+    }
+  }, [])
 
   const isNoteEditorRoute = location.pathname.startsWith('/notes')
 
@@ -79,6 +94,15 @@ function AuthenticatedShell() {
     >
       {/* Top Frosted Glass Header (iPhone iOS style) */}
       <header className="shrink-0 sticky top-0 z-40 w-full pt-[env(safe-area-inset-top)] bg-[#FAF7F2]/75 dark:bg-[#090909]/72 backdrop-blur-2xl backdrop-saturate-150 border-b border-stone-200/60 dark:border-white/[0.08] transition-colors">
+        {isOffline && (
+          <div
+            role="status"
+            className="bg-amber-500/15 border-b border-amber-500/30 text-amber-800 dark:text-amber-300 px-3 py-1.5 text-[11px] font-semibold flex items-center justify-center gap-1.5"
+          >
+            <WifiOff size={13} />
+            <span>Sedang offline — perubahan data membutuhkan koneksi internet.</span>
+          </div>
+        )}
         <div className="max-w-[1440px] mx-auto px-3.5 sm:px-8 py-2.5 flex items-center justify-between gap-2">
           {/* Brand Logo */}
           <div className="flex items-center gap-2.5 min-w-0">
