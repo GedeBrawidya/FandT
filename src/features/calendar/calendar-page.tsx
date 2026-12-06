@@ -514,11 +514,13 @@ export function CalendarPage() {
                 )}
               </div>
 
-              {selectedItemForDetail.type === 'event' && selectedItemForDetail.rawItem?.description && (
-                <p className="text-xs text-stone-600 dark:text-stone-400 leading-relaxed">
-                  {selectedItemForDetail.rawItem.description}
-                </p>
-              )}
+              {selectedItemForDetail.type === 'event' &&
+                'description' in selectedItemForDetail.rawItem &&
+                selectedItemForDetail.rawItem.description && (
+                  <p className="text-xs text-stone-600 dark:text-stone-400 leading-relaxed">
+                    {selectedItemForDetail.rawItem.description}
+                  </p>
+                )}
             </div>
 
             <div className="pt-3 border-t border-stone-100 dark:border-white/[0.08] flex items-center justify-between gap-2">
