@@ -2,6 +2,7 @@ import { useState, useEffect, useRef, useCallback } from 'react'
 import { useNavigate, useParams } from 'react-router-dom'
 import { useNotes } from '@/features/notes/hooks/use-notes'
 import { confirmDialog } from '@/components/ui/confirm-dialog'
+import { sanitizeNoteHtml } from '@/lib/sanitize-html'
 import {
   ArrowLeft,
   Bold,
@@ -47,9 +48,9 @@ function escapeHtml(text: string): string {
 
 function toEditorHtml(raw: string): string {
   if (!raw) return ''
-  // If already contains HTML tags, keep it; otherwise convert plain text newlines to <br>
+  // If already contains HTML tags, sanitize before rendering; otherwise convert plain text newlines to <br>
   if (/<[a-z][\s\S]*>/i.test(raw)) {
-    return raw
+    return sanitizeNoteHtml(raw)
   }
   return escapeHtml(raw).replace(/\n/g, '<br>')
 }
@@ -135,7 +136,7 @@ export function NoteEditorPage() {
 
   const handleSave = async () => {
     const trimmedTitle = title.trim() || 'Catatan Tanpa Judul'
-    const htmlContent = editorRef.current?.innerHTML?.trim() ?? ''
+    const htmlContent = sanitizeNoteHtml(editorRef.current?.innerHTML?.trim() ?? '')
 
     setSaving(true)
     try {
