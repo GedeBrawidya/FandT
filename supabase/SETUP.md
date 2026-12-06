@@ -94,8 +94,12 @@ Salin seluruh isi `supabase/migrations/0004_fix_oauth_trigger.sql` ke SQL Editor
 
 Salin seluruh isi `supabase/migrations/0005_improvements.sql` ke SQL Editor, lalu klik **Run**.
 
+### Migrasi 6 — Security Hardening (IDOR RPC & Least-Privilege)
+
+Salin seluruh isi `supabase/migrations/0006_security_hardening.sql` ke SQL Editor, lalu klik **Run**.
+
 > [!IMPORTANT]
-> Urutan harus **0001 → 0002 → 0003 → 0004 → 0005**. Migrasi berikutnya bergantung pada tabel yang dibuat sebelumnya.
+> Urutan harus **0001 → 0002 → 0003 → 0004 → 0005 → 0006**. Migrasi berikutnya bergantung pada tabel yang dibuat sebelumnya.
 
 ---
 
