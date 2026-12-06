@@ -273,7 +273,15 @@ export function NoteEditorPage() {
               }}
               className="h-12 w-20 rounded-xl overflow-hidden shrink-0 border-2 border-transparent hover:border-stone-900 dark:hover:border-stone-100 transition-all"
             >
-              <img src={preset} alt="" className="h-full w-full object-cover" />
+              <img
+                src={preset}
+                alt=""
+                loading="lazy"
+                onError={(e) => {
+                  e.currentTarget.style.display = 'none'
+                }}
+                className="h-full w-full object-cover"
+              />
             </button>
           ))}
           {coverUrl && (
@@ -295,7 +303,15 @@ export function NoteEditorPage() {
       <div className="mt-4 flex-1 flex flex-col lisso-card overflow-hidden">
         {coverUrl && (
           <div className="relative h-36 sm:h-48 w-full overflow-hidden shrink-0">
-            <img src={coverUrl} alt="Cover" className="h-full w-full object-cover" />
+            <img
+              src={coverUrl}
+              alt="Cover"
+              loading="lazy"
+              onError={(e) => {
+                e.currentTarget.style.display = 'none'
+              }}
+              className="h-full w-full object-cover"
+            />
             <div className="absolute inset-0 bg-gradient-to-t from-black/50 to-transparent" />
             <button
               type="button"

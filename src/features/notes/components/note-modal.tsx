@@ -124,7 +124,15 @@ export function NoteModal({ open, onClose, note, onSave, onDelete }: NoteModalPr
       <div className="lisso-card w-full max-w-2xl max-h-[90dvh] overflow-hidden flex flex-col shadow-2xl relative border border-white/80 dark:border-white/[0.12]">
         {coverUrl && (
           <div className="relative h-36 sm:h-48 w-full overflow-hidden shrink-0 group">
-            <img src={coverUrl} alt="Cover" className="h-full w-full object-cover" />
+            <img
+              src={coverUrl}
+              alt="Cover"
+              loading="lazy"
+              onError={(e) => {
+                e.currentTarget.style.display = 'none'
+              }}
+              className="h-full w-full object-cover"
+            />
             <div className="absolute inset-0 bg-gradient-to-t from-black/60 to-transparent" />
             <button
               type="button"
@@ -158,7 +166,15 @@ export function NoteModal({ open, onClose, note, onSave, onDelete }: NoteModalPr
                 }}
                 className="h-12 w-20 rounded-xl overflow-hidden shrink-0 border-2 border-transparent hover:border-stone-900 dark:hover:border-stone-100 transition-all"
               >
-                <img src={preset} alt="" className="h-full w-full object-cover" />
+                <img
+                  src={preset}
+                  alt=""
+                  loading="lazy"
+                  onError={(e) => {
+                    e.currentTarget.style.display = 'none'
+                  }}
+                  className="h-full w-full object-cover"
+                />
               </button>
             ))}
           </div>
