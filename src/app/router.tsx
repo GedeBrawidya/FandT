@@ -1,5 +1,5 @@
 import { lazy, Suspense } from 'react'
-import { createBrowserRouter, Navigate, Outlet } from 'react-router-dom'
+import { createBrowserRouter, Link, Navigate, Outlet } from 'react-router-dom'
 import { AuthProvider } from '@/app/auth'
 import { AppShell } from '@/app/shell'
 import { Toaster } from '@/components/ui/toast'
@@ -95,6 +95,23 @@ function PageErrorBoundary() {
   )
 }
 
+function NotFoundPage() {
+  return (
+    <div className="flex min-h-[60vh] items-center justify-center p-4">
+      <div className="lisso-card p-6 max-w-sm w-full text-center space-y-3">
+        <p className="text-2xl font-black text-stone-900 dark:text-stone-100">404</p>
+        <p className="text-sm font-bold text-stone-900 dark:text-stone-100">Halaman tidak ditemukan</p>
+        <p className="text-xs text-stone-500 dark:text-stone-400">
+          Alamat yang kamu buka tidak tersedia atau sudah dipindahkan.
+        </p>
+        <Link to="/" className="lisso-btn-black text-xs w-full py-2.5 inline-flex justify-center">
+          Kembali ke Beranda
+        </Link>
+      </div>
+    </div>
+  )
+}
+
 function withSuspense(element: React.ReactNode) {
   return <Suspense fallback={<PageFallback />}>{element}</Suspense>
 }
@@ -133,7 +150,7 @@ export const router = createBrowserRouter([
           { path: 'calendar', element: withSuspense(<CalendarPage />) },
           { path: 'wishlist', element: withSuspense(<WishlistPage />) },
           { path: 'settings', element: withSuspense(<SettingsPage />) },
-          { path: '*', element: <Navigate to="/" replace /> },
+          { path: '*', element: <NotFoundPage /> },
         ],
       },
       { path: '*', element: <Navigate to="/" replace /> },
