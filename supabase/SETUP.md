@@ -98,8 +98,12 @@ Salin seluruh isi `supabase/migrations/0005_improvements.sql` ke SQL Editor, lal
 
 Salin seluruh isi `supabase/migrations/0006_security_hardening.sql` ke SQL Editor, lalu klik **Run**.
 
+### Migrasi 7 — Integritas Keuangan (Constraint Transfer & Atomic Bill Payment)
+
+Salin seluruh isi `supabase/migrations/0007_finance_integrity.sql` ke SQL Editor, lalu klik **Run**.
+
 > [!IMPORTANT]
-> Urutan harus **0001 → 0002 → 0003 → 0004 → 0005 → 0006**. Migrasi berikutnya bergantung pada tabel yang dibuat sebelumnya.
+> Urutan harus **0001 → 0002 → 0003 → 0004 → 0005 → 0006 → 0007**. Migrasi berikutnya bergantung pada tabel yang dibuat sebelumnya.
 
 ---
 
