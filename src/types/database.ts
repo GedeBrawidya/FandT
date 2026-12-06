@@ -271,6 +271,8 @@ export interface DailyAllowance {
   terpakai_hari_ini: number
   sisa_hari_ini: number
   savings_target?: number
+  realized_savings?: number
+  remaining_savings_target?: number
   is_over_budget?: boolean
   is_savings_at_risk?: boolean
   total_saldo?: number

@@ -8,6 +8,7 @@ import { getWalletBalances } from '@/features/finance/api/wallets'
 import { getBills, getBillPaymentsForPeriod } from '@/features/finance/api/bills'
 import {
   calculateWalletAllowance,
+  computeRealizedPeriodSavings,
   sumUnpaidActiveBills,
 } from '@/features/finance/utils/allowance'
 import { isSavingsWallet } from '@/features/finance/utils/savings-wallet'
@@ -48,7 +49,7 @@ export async function getDailyAllowance(date: Date): Promise<DailyAllowance | nu
     return null
   }
 
-  const [walletBalances, bills, billPayments, todayTxRes] = await Promise.all([
+  const [walletBalances, bills, billPayments, todayTxRes, periodTransferRes] = await Promise.all([
     getWalletBalances(),
     getBills(),
     getBillPaymentsForPeriod(activePeriod.start_date),
@@ -60,11 +61,35 @@ export async function getDailyAllowance(date: Date): Promise<DailyAllowance | nu
       .is('bill_id', null)
       .is('deleted_at', null)
       .eq('occurred_on', dateStr),
+    ctx.client
+      .from('transactions')
+      .select('type, amount, wallet_id, to_wallet_id, occurred_on, note, deleted_at')
+      .eq('user_id', ctx.user.id)
+      .eq('type', 'transfer')
+      .gte('occurred_on', activePeriod.start_date)
+      .lte('occurred_on', activePeriod.end_date)
+      .is('deleted_at', null),
   ])
 
   if (todayTxRes.error) {
     throw new Error(getFriendlyErrorMessage(todayTxRes.error, 'Gagal memuat pengeluaran hari ini.'))
   }
+  if (periodTransferRes.error) {
+    throw new Error(getFriendlyErrorMessage(periodTransferRes.error, 'Gagal memuat riwayat transfer periode.'))
+  }
+
+  const savingsWalletIds = new Set(
+    walletBalances
+      .filter((w) => isSavingsWallet(w))
+      .map((w) => w.wallet_id || w.id)
+      .filter((id): id is string => Boolean(id)),
+  )
+  const realizedSavings = computeRealizedPeriodSavings(
+    periodTransferRes.data ?? [],
+    savingsWalletIds,
+    activePeriod.start_date,
+    activePeriod.end_date,
+  )
 
   const totalSaldo = walletBalances
     .filter((w) => !isSavingsWallet(w))
@@ -84,6 +109,7 @@ export async function getDailyAllowance(date: Date): Promise<DailyAllowance | nu
   return calculateWalletAllowance({
     totalSaldo,
     targetTabungan: activePeriod.savings_target ?? 0,
+    realizedSavings,
     tagihanBelumBayar: unpaidBillsTotal,
     sisaHari,
     terpakaiHariIni,

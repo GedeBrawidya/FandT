@@ -1,3 +1,5 @@
+import { AUTO_ROLLOVER_NOTE_PREFIX } from '@/features/finance/utils/savings-wallet'
+
 // Pure utility functions for allowance calculation.
 // NO Supabase, NO side effects – easily unit testable.
 
@@ -47,6 +49,7 @@ export function calculateAllowance(input: AllowanceInput): AllowanceResult {
 export interface WalletAllowanceInput {
   totalSaldo: number
   targetTabungan: number
+  realizedSavings?: number
   tagihanBelumBayar: number
   sisaHari: number
   terpakaiHariIni: number
@@ -61,6 +64,8 @@ export interface WalletAllowanceResult {
   terpakai_hari_ini: number
   sisa_hari_ini: number
   savings_target: number
+  realized_savings: number
+  remaining_savings_target: number
   total_saldo: number
   is_over_budget: boolean
   is_savings_at_risk: boolean
@@ -84,11 +89,13 @@ export function calculateWalletAllowance(input: WalletAllowanceInput): WalletAll
   const safeSisaHari = Math.max(1, Math.floor(input.sisaHari))
   const terpakaiHariIni = Math.max(0, Number(input.terpakaiHariIni) || 0)
   const targetTabungan = Math.max(0, Number(input.targetTabungan) || 0)
+  const realizedSavings = Math.max(0, Number(input.realizedSavings) || 0)
+  const remainingSavingsTarget = Math.max(0, targetTabungan - realizedSavings)
   const tagihanBelumBayar = Math.max(0, Number(input.tagihanBelumBayar) || 0)
   const totalSaldo = Number(input.totalSaldo) || 0
   const manualCap = Math.max(0, Number(input.dailyCap) || 0)
 
-  const sisaBudget = totalSaldo - targetTabungan - tagihanBelumBayar
+  const sisaBudget = totalSaldo - remainingSavingsTarget - tagihanBelumBayar
   // Add back today's variable spending before dividing so jatah_harian doesn't shrink mid-day
   const budgetAwalHari = sisaBudget + terpakaiHariIni
   const autoJatahHarian = Math.max(0, Math.floor(budgetAwalHari / safeSisaHari))
@@ -103,11 +110,51 @@ export function calculateWalletAllowance(input: WalletAllowanceInput): WalletAll
     terpakai_hari_ini: terpakaiHariIni,
     sisa_hari_ini: sisaHariIni,
     savings_target: targetTabungan,
+    realized_savings: realizedSavings,
+    remaining_savings_target: remainingSavingsTarget,
     total_saldo: totalSaldo,
     is_over_budget: sisaHariIni < 0,
     is_savings_at_risk: sisaBudget <= 0,
     is_safe: sisaHariIni >= 0,
   }
+}
+
+export interface SavingsTransferTx {
+  type: string
+  amount: number
+  wallet_id?: string | null
+  to_wallet_id?: string | null
+  occurred_on: string
+  note?: string | null
+  deleted_at?: string | null
+}
+
+/**
+ * Computes net savings transferred into the Tabungan wallet(s) during the active period,
+ * excluding automatic month-start rollover transfers.
+ */
+export function computeRealizedPeriodSavings(
+  transactions: SavingsTransferTx[],
+  savingsWalletIds: Set<string>,
+  startDate: string,
+  endDate: string,
+): number {
+  if (savingsWalletIds.size === 0) return 0
+  let net = 0
+  for (const tx of transactions) {
+    if (tx.deleted_at || tx.type !== 'transfer') continue
+    if (tx.occurred_on < startDate || tx.occurred_on > endDate) continue
+    if ((tx.note ?? '').startsWith(AUTO_ROLLOVER_NOTE_PREFIX)) continue
+
+    const amount = Number(tx.amount) || 0
+    if (tx.to_wallet_id && savingsWalletIds.has(tx.to_wallet_id)) {
+      net += amount
+    }
+    if (tx.wallet_id && savingsWalletIds.has(tx.wallet_id)) {
+      net -= amount
+    }
+  }
+  return Math.max(0, net)
 }
 
 export interface WalletTx {

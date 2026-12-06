@@ -21,6 +21,7 @@ import { format, startOfMonth, endOfMonth, differenceInCalendarDays } from 'date
 import { sortByDeadline } from '@/features/tasks/utils/task-groups'
 import {
   calculateWalletAllowance,
+  computeRealizedPeriodSavings,
   getWalletBalance,
   sumUnpaidActiveBills,
 } from '@/features/finance/utils/allowance'
@@ -317,9 +318,23 @@ export function getMockDailyAllowance(date: Date = new Date()): DailyAllowance {
     .filter((t) => t.type === 'expense' && t.occurred_on === todayStr && !t.deleted_at && !t.bill_id)
     .reduce((sum, t) => sum + t.amount, 0)
 
+  const savingsWalletIds = new Set(
+    activeBalances
+      .filter((w) => isSavingsWallet(w))
+      .map((w) => w.wallet_id || w.id)
+      .filter((id): id is string => Boolean(id)),
+  )
+  const realizedSavings = computeRealizedPeriodSavings(
+    state.transactions,
+    savingsWalletIds,
+    state.period.start_date,
+    state.period.end_date,
+  )
+
   return calculateWalletAllowance({
     totalSaldo,
     targetTabungan: state.period.savings_target,
+    realizedSavings,
     tagihanBelumBayar: unpaidBills,
     sisaHari,
     terpakaiHariIni,

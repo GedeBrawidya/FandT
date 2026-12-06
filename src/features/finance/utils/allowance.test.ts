@@ -2,6 +2,7 @@ import { describe, it, expect } from 'vitest'
 import {
   calculateAllowance,
   calculateWalletAllowance,
+  computeRealizedPeriodSavings,
   getWalletBalance,
   sumUnpaidActiveBills,
 } from './allowance'
@@ -217,5 +218,70 @@ describe('calculateWalletAllowance & sumUnpaidActiveBills', () => {
     expect(res.sisa_hari_ini).toBe(55_000)
     expect(res.is_savings_at_risk).toBe(true)
     expect(res.is_over_budget).toBe(false)
+  })
+
+  it('does not double-deduct savings target once transferred from bank wallet to Tabungan', () => {
+    // Before transfer: BRI 3jt, target 500rb -> sisa_budget 2.5jt
+    const before = calculateWalletAllowance({
+      totalSaldo: 3_000_000,
+      targetTabungan: 500_000,
+      realizedSavings: 0,
+      tagihanBelumBayar: 0,
+      sisaHari: 10,
+      terpakaiHariIni: 0,
+    })
+    expect(before.sisa_budget).toBe(2_500_000)
+    expect(before.remaining_savings_target).toBe(500_000)
+
+    // After transferring 500rb from BRI to Tabungan: BRI 2.5jt, realizedSavings 500rb -> sisa_budget stays 2.5jt
+    const after = calculateWalletAllowance({
+      totalSaldo: 2_500_000,
+      targetTabungan: 500_000,
+      realizedSavings: 500_000,
+      tagihanBelumBayar: 0,
+      sisaHari: 10,
+      terpakaiHariIni: 0,
+    })
+    expect(after.sisa_budget).toBe(2_500_000)
+    expect(after.remaining_savings_target).toBe(0)
+  })
+
+  it('computeRealizedPeriodSavings sums period transfers into Tabungan and excludes auto-rollover', () => {
+    const savingsIds = new Set(['tabungan-1'])
+    const realized = computeRealizedPeriodSavings(
+      [
+        {
+          type: 'transfer',
+          amount: 1_000_000,
+          wallet_id: 'bri',
+          to_wallet_id: 'tabungan-1',
+          occurred_on: '2026-12-01',
+          note: '[Auto Rollover Tabungan] Sisa BRI bulan lalu',
+          deleted_at: null,
+        },
+        {
+          type: 'transfer',
+          amount: 500_000,
+          wallet_id: 'bri',
+          to_wallet_id: 'tabungan-1',
+          occurred_on: '2026-12-05',
+          note: 'Realisasi rencana tabungan',
+          deleted_at: null,
+        },
+        {
+          type: 'transfer',
+          amount: 100_000,
+          wallet_id: 'tabungan-1',
+          to_wallet_id: 'bri',
+          occurred_on: '2026-12-06',
+          note: 'Tarik darurat',
+          deleted_at: null,
+        },
+      ],
+      savingsIds,
+      '2026-12-01',
+      '2026-12-31',
+    )
+    expect(realized).toBe(400_000)
   })
 })

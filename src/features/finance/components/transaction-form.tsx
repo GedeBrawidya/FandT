@@ -77,7 +77,7 @@ export function TransactionForm({ open, onClose, transaction }: TransactionFormP
   const { data: categories = [] } = useCategories(currentType === 'transfer' ? undefined : currentType)
   const { data: wallets = [] } = useWallets()
 
-  const activeWallets = wallets.filter((w) => !w.is_archived && (currentType === 'transfer' || !isSavingsWallet(w)))
+  const activeWallets = wallets.filter((w) => !w.is_archived && !isSavingsWallet(w))
 
   useEffect(() => {
     if (!open) return

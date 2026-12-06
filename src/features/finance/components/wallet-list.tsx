@@ -134,7 +134,7 @@ export function WalletList() {
                         {wallet.name}
                       </span>
                       {isSavings ? (
-                        <Badge variant="success">Tabungan Sistem</Badge>
+                        <Badge variant="success">Tabungan Fix</Badge>
                       ) : (
                         getTypeBadge(wallet.type)
                       )}
@@ -153,10 +153,10 @@ export function WalletList() {
                       setTransferSavingsWallet(wallet)
                     }}
                     className="lisso-btn-secondary text-xs px-3 py-1.5 min-h-[34px] shrink-0 gap-1.5"
-                    title="Pindahkan dana dari Tabungan ke dompet lain"
+                    title="Transfer rencana tabungan atau tarik dana Tabungan Fix"
                   >
                     <ArrowRightLeft size={13} />
-                    <span>Pindah Dana</span>
+                    <span>Transfer Tabungan</span>
                   </button>
                 ) : (
                   <div className="flex items-center gap-1 shrink-0">

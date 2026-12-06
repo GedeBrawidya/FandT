@@ -38,8 +38,11 @@ function FullScreenLoader() {
   return (
     <div className="fixed inset-0 z-50 flex flex-col items-center justify-center gap-4 bg-[#FAF7F2] dark:bg-[#090909]">
       <div className="lisso-card p-8 flex flex-col items-center gap-4 border-0 shadow-lg">
-        <Loader2 size={32} className="text-stone-900 dark:text-stone-100 animate-spin" />
-        <p className="text-sm font-semibold text-stone-700 dark:text-stone-300">Memuat FandT…</p>
+        <FandtLogo size="lg" />
+        <div className="flex items-center gap-2 text-stone-700 dark:text-stone-300">
+          <Loader2 size={16} className="animate-spin" />
+          <p className="text-sm font-semibold">Memuat FandT…</p>
+        </div>
       </div>
     </div>
   )
