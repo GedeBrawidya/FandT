@@ -36,7 +36,7 @@ describe('CSV export & formula injection protection', () => {
     const lines = csv.split('\r\n')
     expect(lines[0]).toBe('Date,Type,Amount,Category,Notes')
     expect(lines[1]).toBe(
-      `"2026-12-07","Expense",50000,"Makan ""Luar""","'=HYPERLINK(""http://evil.com"",""click"")"`,
+      `2026-12-07,Expense,50000,"Makan ""Luar""","'=HYPERLINK(""http://evil.com"",""click"")"`,
     )
   })
 })

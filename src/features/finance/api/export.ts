@@ -18,8 +18,8 @@ export function formatTransactionsToCSV(transactions: Transaction[]): string {
       tx.type === 'expense' ? 'Expense' : tx.type === 'income' ? 'Income' : 'Transfer'
     const categoryName = tx.category?.name ?? '-'
     return [
-      escapeCsvCell(tx.occurred_on),
-      escapeCsvCell(typeLabel),
+      tx.occurred_on,
+      typeLabel,
       String(tx.amount),
       escapeCsvCell(categoryName),
       escapeCsvCell(tx.note ?? ''),
