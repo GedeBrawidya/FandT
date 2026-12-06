@@ -6,6 +6,7 @@ import { useBills } from '@/features/finance/hooks/use-bills'
 import { format, getDaysInMonth } from 'date-fns'
 import { toast } from '@/components/ui/use-toast'
 import { getFriendlyErrorMessage } from '@/lib/errors'
+import type { Bill, Event, Task } from '@/types/database'
 
 export interface UnifiedCalendarItem {
   id: string
@@ -16,7 +17,7 @@ export interface UnifiedCalendarItem {
   color: string
   isDone?: boolean
   amount?: number
-  rawItem: any
+  rawItem: Task | Bill | Event
 }
 
 export function useCalendar(displayMonth: Date = new Date()) {

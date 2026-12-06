@@ -8,7 +8,7 @@ import { Loader2 } from 'lucide-react'
 
 import { LoginPage } from '@/features/auth/login-page'
 
-function lazyWithRetry<T extends React.ComponentType<any>>(
+function lazyWithRetry<T extends React.ComponentType<Record<string, never>>>(
   factory: () => Promise<{ default: T }>,
 ) {
   return lazy(() =>

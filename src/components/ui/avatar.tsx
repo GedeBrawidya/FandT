@@ -25,7 +25,7 @@ const AvatarImage = forwardRef<HTMLImageElement, ImgHTMLAttributes<HTMLImageElem
 )
 AvatarImage.displayName = 'AvatarImage'
 
-interface AvatarFallbackProps extends HTMLAttributes<HTMLDivElement> {}
+type AvatarFallbackProps = HTMLAttributes<HTMLDivElement>
 
 const AvatarFallback = forwardRef<HTMLDivElement, AvatarFallbackProps>(
   ({ className, ...props }, ref) => (
