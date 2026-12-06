@@ -5,11 +5,9 @@
  */
 export async function GET(request: Request): Promise<Response> {
   const cronSecret = process.env.CRON_SECRET
-  if (cronSecret) {
-    const authHeader = request.headers.get('authorization')
-    if (authHeader !== `Bearer ${cronSecret}`) {
-      return Response.json({ ok: false, error: 'Unauthorized' }, { status: 401 })
-    }
+  const authHeader = request.headers.get('authorization')
+  if (!cronSecret || authHeader !== `Bearer ${cronSecret}`) {
+    return Response.json({ ok: false, error: 'Unauthorized' }, { status: 401 })
   }
 
   const supabaseUrl = process.env.SUPABASE_URL ?? process.env.VITE_SUPABASE_URL
@@ -35,11 +33,12 @@ export async function GET(request: Request): Promise<Response> {
 
     if (!response.ok) {
       const details = await response.text()
+      console.error('Supabase keepalive failed:', response.status, details)
       return Response.json(
         {
           ok: false,
           status: response.status,
-          error: details || 'Supabase keepalive request failed',
+          error: 'Supabase keepalive request failed',
         },
         { status: 502 },
       )
@@ -51,10 +50,11 @@ export async function GET(request: Request): Promise<Response> {
       timestamp: new Date().toISOString(),
     })
   } catch (error) {
+    console.error('Supabase keepalive error:', error)
     return Response.json(
       {
         ok: false,
-        error: error instanceof Error ? error.message : 'Unknown error',
+        error: 'Internal keepalive error',
       },
       { status: 500 },
     )
