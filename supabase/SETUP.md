@@ -102,8 +102,12 @@ Salin seluruh isi `supabase/migrations/0006_security_hardening.sql` ke SQL Edito
 
 Salin seluruh isi `supabase/migrations/0007_finance_integrity.sql` ke SQL Editor, lalu klik **Run**.
 
+### Migrasi 8 — RLS Kepemilikan FK & Sinkronisasi Allowance RPC
+
+Salin seluruh isi `supabase/migrations/0008_rls_and_allowance_sync.sql` ke SQL Editor, lalu klik **Run**.
+
 > [!IMPORTANT]
-> Urutan harus **0001 → 0002 → 0003 → 0004 → 0005 → 0006 → 0007**. Migrasi berikutnya bergantung pada tabel yang dibuat sebelumnya.
+> Urutan harus **0001 → 0002 → 0003 → 0004 → 0005 → 0006 → 0007 → 0008**. Migrasi berikutnya bergantung pada tabel yang dibuat sebelumnya.
 
 ---
 
