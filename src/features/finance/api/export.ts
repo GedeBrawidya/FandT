@@ -1,18 +1,28 @@
 import type { Transaction } from '@/types/database'
 
+const FORMULA_TRIGGER_RE = /^[=+\-@\t\r]/
+
+/**
+ * Neutralizes CSV/Excel formula injection and quotes/escapes special characters.
+ */
+export function escapeCsvCell(raw: string | number | null | undefined): string {
+  const str = raw == null ? '' : String(raw)
+  const safe = FORMULA_TRIGGER_RE.test(str) ? `'${str}` : str
+  return `"${safe.replace(/"/g, '""')}"`
+}
+
 export function formatTransactionsToCSV(transactions: Transaction[]): string {
   const headers = ['Date', 'Type', 'Amount', 'Category', 'Notes']
   const rows = transactions.map((tx) => {
     const typeLabel =
       tx.type === 'expense' ? 'Expense' : tx.type === 'income' ? 'Income' : 'Transfer'
     const categoryName = tx.category?.name ?? '-'
-    const note = (tx.note ?? '').replace(/"/g, '""')
     return [
-      tx.occurred_on,
-      typeLabel,
-      tx.amount.toString(),
-      `"${categoryName}"`,
-      `"${note}"`,
+      escapeCsvCell(tx.occurred_on),
+      escapeCsvCell(typeLabel),
+      String(tx.amount),
+      escapeCsvCell(categoryName),
+      escapeCsvCell(tx.note ?? ''),
     ].join(',')
   })
 
