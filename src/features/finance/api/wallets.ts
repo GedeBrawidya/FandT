@@ -10,13 +10,62 @@ import {
 } from '@/features/finance/utils/savings-wallet'
 
 const rolloverStorageKey = (userId: string) => `fandt_last_rollover_${userId}`
+const inFlightGetWallets = new Map<string, Promise<Wallet[]>>()
+
+async function archiveEmptyDuplicateSavingsWallets(
+  ctx: Extract<Awaited<ReturnType<typeof getApiContext>>, { mode: 'supabase' }>,
+  duplicates: Wallet[],
+): Promise<Set<string>> {
+  const archivedIds = new Set<string>()
+  const zeroInitIds = duplicates
+    .filter((w) => (Number(w.initial_balance) || 0) === 0)
+    .map((w) => w.id)
+
+  if (zeroInitIds.length === 0) return archivedIds
+
+  const idList = zeroInitIds.join(',')
+  const { data: referencedTxs } = await ctx.client
+    .from('transactions')
+    .select('wallet_id, to_wallet_id')
+    .eq('user_id', ctx.user.id)
+    .is('deleted_at', null)
+    .or(`wallet_id.in.(${idList}),to_wallet_id.in.(${idList})`)
+
+  const usedIds = new Set<string>()
+  for (const tx of referencedTxs ?? []) {
+    if (tx.wallet_id) usedIds.add(tx.wallet_id)
+    if (tx.to_wallet_id) usedIds.add(tx.to_wallet_id)
+  }
+
+  const emptyDuplicateIds = zeroInitIds.filter((id) => !usedIds.has(id))
+  if (emptyDuplicateIds.length === 0) return archivedIds
+
+  const { error } = await ctx.client
+    .from('wallets')
+    .update({ is_archived: true, updated_at: new Date().toISOString() })
+    .in('id', emptyDuplicateIds)
+    .eq('user_id', ctx.user.id)
+
+  if (!error) {
+    for (const id of emptyDuplicateIds) archivedIds.add(id)
+  }
+  return archivedIds
+}
 
 async function ensureSupabaseSavingsAndRollover(
   ctx: Extract<Awaited<ReturnType<typeof getApiContext>>, { mode: 'supabase' }>,
   wallets: Wallet[],
 ): Promise<Wallet[]> {
   let list = wallets
-  let savingsWallet = list.find((w) => isSavingsWallet(w))
+  const savingsWallets = list.filter((w) => isSavingsWallet(w))
+  let savingsWallet = savingsWallets[0]
+
+  if (savingsWallets.length > 1) {
+    const archivedIds = await archiveEmptyDuplicateSavingsWallets(ctx, savingsWallets.slice(1))
+    if (archivedIds.size > 0) {
+      list = list.filter((w) => !archivedIds.has(w.id))
+    }
+  }
 
   if (!savingsWallet) {
     const { data: created, error } = await ctx.client
@@ -138,18 +187,30 @@ export async function getWallets(): Promise<Wallet[]> {
     return []
   }
 
-  const { data, error } = await ctx.client
-    .from('wallets')
-    .select('*')
-    .eq('user_id', ctx.user.id)
-    .eq('is_archived', false)
-    .order('created_at', { ascending: true })
-
-  if (error) {
-    throw new Error(getFriendlyErrorMessage(error, 'Gagal memuat daftar dompet.'))
+  const existing = inFlightGetWallets.get(ctx.user.id)
+  if (existing) {
+    return existing
   }
 
-  return ensureSupabaseSavingsAndRollover(ctx, (data as Wallet[]) ?? [])
+  const promise = (async () => {
+    const { data, error } = await ctx.client
+      .from('wallets')
+      .select('*')
+      .eq('user_id', ctx.user.id)
+      .eq('is_archived', false)
+      .order('created_at', { ascending: true })
+
+    if (error) {
+      throw new Error(getFriendlyErrorMessage(error, 'Gagal memuat daftar dompet.'))
+    }
+
+    return ensureSupabaseSavingsAndRollover(ctx, (data as Wallet[]) ?? [])
+  })().finally(() => {
+    inFlightGetWallets.delete(ctx.user.id)
+  })
+
+  inFlightGetWallets.set(ctx.user.id, promise)
+  return promise
 }
 
 export async function getWalletBalances(): Promise<WalletBalance[]> {

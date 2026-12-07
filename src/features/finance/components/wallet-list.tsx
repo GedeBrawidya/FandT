@@ -4,6 +4,7 @@ import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
 import { Skeleton } from '@/components/ui/skeleton'
 import { useWallets, useWalletBalances, useDeleteWallet } from '@/features/finance/hooks/use-wallets'
+import { useDailyAllowance, useBudgetPeriod } from '@/features/finance/hooks/use-allowance'
 import { WalletForm } from '@/features/finance/components/wallet-form'
 import { SavingsTransferDialog } from '@/features/finance/components/savings-transfer-dialog'
 import { isSavingsWallet } from '@/features/finance/utils/savings-wallet'
@@ -15,7 +16,13 @@ import { Edit2, Trash2, Wallet as WalletIcon, CreditCard, Smartphone, Plus, Pigg
 export function WalletList() {
   const { data: wallets = [], isLoading: loadingWallets } = useWallets()
   const { data: balances = [], isLoading: loadingBalances } = useWalletBalances()
+  const { data: allowance } = useDailyAllowance()
+  const { data: period } = useBudgetPeriod()
   const deleteMutation = useDeleteWallet()
+
+  const savingsTarget = period?.savings_target ?? allowance?.savings_target ?? 0
+  const realizedSavings = allowance?.realized_savings ?? 0
+  const remainingSavings = Math.max(0, savingsTarget - realizedSavings)
 
   const [isFormOpen, setIsFormOpen] = useState(false)
   const [editingWallet, setEditingWallet] = useState<(Wallet & { balance?: number }) | null>(null)
@@ -142,6 +149,18 @@ export function WalletList() {
                     <p className="text-sm font-bold text-stone-900 dark:text-stone-100 tabular-nums mt-0.5 truncate">
                       {formatRupiah(currentBalance)}
                     </p>
+                    {isSavings && savingsTarget > 0 && (
+                      <p className="text-[11px] font-medium text-amber-700 dark:text-amber-400 tabular-nums mt-0.5 truncate">
+                        Rencana periode: {formatRupiah(savingsTarget)}{' '}
+                        <span className="text-stone-500 dark:text-stone-400">
+                          {remainingSavings === 0
+                            ? '(sudah disisihkan)'
+                            : realizedSavings > 0
+                              ? `(sisa ${formatRupiah(remainingSavings)})`
+                              : '(belum disisihkan)'}
+                        </span>
+                      </p>
+                    )}
                   </div>
                 </div>
 
