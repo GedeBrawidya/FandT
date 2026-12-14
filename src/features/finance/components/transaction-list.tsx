@@ -33,6 +33,7 @@ export function TransactionList({ dateFilter }: TransactionListProps = {}) {
   const [editingTransaction, setEditingTransaction] = useState<Transaction | null>(null)
   const [isFormOpen, setIsFormOpen] = useState(false)
   const [lastDeletedId, setLastDeletedId] = useState<string | null>(null)
+  const [deletingId, setDeletingId] = useState<string | null>(null)
   const [undoTimer, setUndoTimer] = useState<ReturnType<typeof setTimeout> | null>(null)
 
   const categoryKind =
@@ -61,8 +62,10 @@ export function TransactionList({ dateFilter }: TransactionListProps = {}) {
   }, [undoTimer])
 
   const handleTypeChange = (nextType: 'all' | 'expense' | 'income' | 'transfer') => {
-    setTypeFilter(nextType)
-    setCategoryFilter('all')
+    runViewTransition(() => {
+      setTypeFilter(nextType)
+      setCategoryFilter('all')
+    })
   }
 
   const handleDelete = async (id: string) => {
@@ -74,6 +77,8 @@ export function TransactionList({ dateFilter }: TransactionListProps = {}) {
       variant: 'destructive',
     })
     if (!ok) return
+    setDeletingId(id)
+    await new Promise((resolve) => setTimeout(resolve, 180))
     try {
       await softDeleteMutation.mutateAsync(id)
       setLastDeletedId(id)
@@ -85,6 +90,8 @@ export function TransactionList({ dateFilter }: TransactionListProps = {}) {
       setUndoTimer(timer)
     } catch {
       // handled by hook toast
+    } finally {
+      setDeletingId(null)
     }
   }
 
@@ -239,6 +246,7 @@ export function TransactionList({ dateFilter }: TransactionListProps = {}) {
                   const isExpense = tx.type === 'expense'
                   const isIncome = tx.type === 'income'
                   const isEditingThis = isFormOpen && editingTransaction?.id === tx.id
+                  const isDeletingThis = deletingId === tx.id
                   const staggerDelay = `${Math.min(itemIdx, 12) * 35}ms`
 
                   return (
@@ -248,7 +256,9 @@ export function TransactionList({ dateFilter }: TransactionListProps = {}) {
                         ...(isEditingThis ? undefined : sharedElementStyle(`tx-card-${tx.id}`)),
                         ['--tx-delay' as string]: staggerDelay,
                       }}
-                      className="tx-stagger-item group p-3 sm:p-3.5 flex items-center justify-between gap-2.5 border border-stone-200/80 dark:border-white/[0.08] hover:border-stone-300 dark:hover:border-white/[0.16] transition-colors"
+                      className={`tx-stagger-item group p-3 sm:p-3.5 flex items-center justify-between gap-2.5 border border-stone-200/80 dark:border-white/[0.08] hover:border-stone-300 dark:hover:border-white/[0.16] transition-all duration-200 ${
+                        isDeletingThis ? 'opacity-0 scale-95 -translate-x-2 pointer-events-none' : ''
+                      }`}
                     >
                       <div className="flex items-center gap-2.5 sm:gap-3 min-w-0 flex-1">
                         <div

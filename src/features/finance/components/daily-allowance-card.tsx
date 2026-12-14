@@ -1,5 +1,6 @@
 import { Card } from '@/components/ui/card'
 import { Progress } from '@/components/ui/progress'
+import { RollingNumber } from '@/components/ui/rolling-number'
 import { useDailyAllowance } from '@/features/finance/hooks/use-allowance'
 import { formatRupiah } from '@/lib/format'
 import { cn } from '@/lib/utils'
@@ -69,7 +70,7 @@ export function DailyAllowanceCard({ date = new Date(), onSetupPeriod }: Props) 
       </div>
 
       <p className={cn('text-3xl sm:text-5xl font-extrabold tracking-tight tabular-nums break-words', amountColor)}>
-        {formatRupiah(jatah_harian)}
+        <RollingNumber value={jatah_harian} />
       </p>
 
       <Progress value={pctUsed} color={barColor} className="h-2.5 rounded-full" />
@@ -78,11 +79,11 @@ export function DailyAllowanceCard({ date = new Date(), onSetupPeriod }: Props) 
         <span className="text-stone-500 dark:text-stone-400">
           Terpakai:{' '}
           <span className="text-stone-800 dark:text-stone-200 tabular-nums">
-            {formatRupiah(terpakai_hari_ini)}
+            <RollingNumber value={terpakai_hari_ini} />
           </span>
         </span>
         <span className={cn('tabular-nums', amountColor)}>
-          Sisa Hari Ini: {formatRupiah(sisa_hari_ini)}
+          Sisa Hari Ini: <RollingNumber value={sisa_hari_ini} />
         </span>
       </div>
 
