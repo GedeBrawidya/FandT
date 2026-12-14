@@ -11,6 +11,7 @@ import { TransactionForm } from '@/features/finance/components/transaction-form'
 import { formatRupiah, formatDate } from '@/lib/format'
 import type { Transaction } from '@/types/database'
 import { confirmDialog } from '@/components/ui/confirm-dialog'
+import { runViewTransition, sharedElementStyle } from '@/lib/view-transition'
 import type { DateFilterValue } from '@/features/finance/components/date-filter-popover'
 import {
   Trash2,
@@ -99,8 +100,10 @@ export function TransactionList({ dateFilter }: TransactionListProps = {}) {
   }
 
   const handleEdit = (tx: Transaction) => {
-    setEditingTransaction(tx)
-    setIsFormOpen(true)
+    runViewTransition(() => {
+      setEditingTransaction(tx)
+      setIsFormOpen(true)
+    })
   }
 
   const groupedTransactions = useMemo(() => {
@@ -236,9 +239,12 @@ export function TransactionList({ dateFilter }: TransactionListProps = {}) {
                   const isExpense = tx.type === 'expense'
                   const isIncome = tx.type === 'income'
 
+                  const isEditingThis = isFormOpen && editingTransaction?.id === tx.id
+
                   return (
                     <Card
                       key={tx.id}
+                      style={isEditingThis ? undefined : sharedElementStyle(`tx-card-${tx.id}`)}
                       className="group p-3 sm:p-3.5 flex items-center justify-between gap-2.5 border border-stone-200/80 dark:border-white/[0.08] hover:border-stone-300 dark:hover:border-white/[0.16] transition-colors"
                     >
                       <div className="flex items-center gap-2.5 sm:gap-3 min-w-0 flex-1">
@@ -336,7 +342,12 @@ export function TransactionList({ dateFilter }: TransactionListProps = {}) {
 
       <TransactionForm
         open={isFormOpen}
-        onClose={() => setIsFormOpen(false)}
+        onClose={() =>
+          runViewTransition(() => {
+            setIsFormOpen(false)
+            setEditingTransaction(null)
+          })
+        }
         transaction={editingTransaction}
       />
     </div>

@@ -15,6 +15,7 @@ import { getJakartaDateStr } from '@/lib/format'
 import { isSavingsWallet } from '@/features/finance/utils/savings-wallet'
 import type { Transaction } from '@/types/database'
 import { confirmDialog } from '@/components/ui/confirm-dialog'
+import { sharedElementStyle } from '@/lib/view-transition'
 
 const transactionSchema = z
   .object({
@@ -157,7 +158,12 @@ export function TransactionForm({ open, onClose, transaction }: TransactionFormP
   }
 
   return (
-    <Dialog open={open} onClose={onClose} className="max-w-md">
+    <Dialog
+      open={open}
+      onClose={onClose}
+      className="max-w-md"
+      contentStyle={transaction ? sharedElementStyle(`tx-card-${transaction.id}`) : undefined}
+    >
       <DialogHeader>
         <DialogTitle>{transaction ? 'Ubah Transaksi' : 'Tambah Transaksi'}</DialogTitle>
       </DialogHeader>

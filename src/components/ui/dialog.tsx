@@ -1,4 +1,4 @@
-import { type ReactNode, useEffect, useRef } from 'react'
+import { type CSSProperties, type ReactNode, useEffect, useRef } from 'react'
 import { cn } from '@/lib/utils'
 import { X } from 'lucide-react'
 
@@ -7,9 +7,10 @@ interface DialogProps {
   onClose: () => void
   children: ReactNode
   className?: string
+  contentStyle?: CSSProperties
 }
 
-export function Dialog({ open, onClose, children, className }: DialogProps) {
+export function Dialog({ open, onClose, children, className, contentStyle }: DialogProps) {
   const overlayRef = useRef<HTMLDivElement>(null)
 
   useEffect(() => {
@@ -37,6 +38,7 @@ export function Dialog({ open, onClose, children, className }: DialogProps) {
       }}
     >
       <div
+        style={contentStyle}
         className={cn(
           'relative w-full max-w-md max-h-[calc(100dvh-2rem)] overflow-y-auto no-scrollbar rounded-[28px] p-5 sm:p-6 bg-white/95 dark:bg-[#141519]/95 backdrop-blur-2xl border border-white/80 dark:border-white/[0.12] shadow-2xl text-stone-900 dark:text-stone-100 animate-in zoom-in-95 duration-150',
           className,
