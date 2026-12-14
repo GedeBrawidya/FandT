@@ -235,17 +235,20 @@ export function TransactionList({ dateFilter }: TransactionListProps = {}) {
               </div>
 
               <div className="space-y-2">
-                {group.items.map((tx) => {
+                {group.items.map((tx, itemIdx) => {
                   const isExpense = tx.type === 'expense'
                   const isIncome = tx.type === 'income'
-
                   const isEditingThis = isFormOpen && editingTransaction?.id === tx.id
+                  const staggerDelay = `${Math.min(itemIdx, 12) * 35}ms`
 
                   return (
                     <Card
                       key={tx.id}
-                      style={isEditingThis ? undefined : sharedElementStyle(`tx-card-${tx.id}`)}
-                      className="group p-3 sm:p-3.5 flex items-center justify-between gap-2.5 border border-stone-200/80 dark:border-white/[0.08] hover:border-stone-300 dark:hover:border-white/[0.16] transition-colors"
+                      style={{
+                        ...(isEditingThis ? undefined : sharedElementStyle(`tx-card-${tx.id}`)),
+                        ['--tx-delay' as string]: staggerDelay,
+                      }}
+                      className="tx-stagger-item group p-3 sm:p-3.5 flex items-center justify-between gap-2.5 border border-stone-200/80 dark:border-white/[0.08] hover:border-stone-300 dark:hover:border-white/[0.16] transition-colors"
                     >
                       <div className="flex items-center gap-2.5 sm:gap-3 min-w-0 flex-1">
                         <div
